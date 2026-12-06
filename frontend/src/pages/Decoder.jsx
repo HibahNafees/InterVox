@@ -53,7 +53,7 @@ function Guess({ label, g }) {
   )
 }
 
-export function DecodeResult({ d, signedIn }) {
+export function DecodeResult({ d }) {
   const [copied, setCopied] = useState(false)
   const link = `${window.location.origin}/decode/${d.share_token}`
 
@@ -150,8 +150,9 @@ export function DecodeResult({ d, signedIn }) {
           <p className="text-lg font-semibold">Practice these questions out loud before the real thing.</p>
           <p className="text-sm text-white/75">A timed practice interview for this exact job, with scores and stronger answers.</p>
         </div>
-        <Link to={signedIn ? '/setup' : '/signup'} className="btn-primary">
-          {signedIn ? 'Practice for this job' : 'Sign up free to practice'}
+        {/* Guests set the interview up first and sign in when they start (T-179). */}
+        <Link to="/setup" className="btn-primary">
+          Practice for this job
         </Link>
       </div>
     </div>
@@ -193,8 +194,30 @@ function SavedDecodes({ items, onDelete, base }) {
   )
 }
 
+// One free decode without an account (T-179); the server enforces it per visitor,
+// and the browser remembers so the sign-in box opens before the request.
+const FREE_KEY = 'mi_free_decode_used'
+const AGAIN = "You've had your free decode. Sign in (free) to decode more job descriptions."
+
+function freeDecodeUsed() {
+  try {
+    return localStorage.getItem(FREE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+function markFreeDecodeUsed() {
+  try {
+    localStorage.setItem(FREE_KEY, '1')
+  } catch {
+    // Storage unavailable: the server's cap still asks them to sign in.
+  }
+}
+
 export default function Decoder({ standalone = false }) {
-  const { user } = useAuth()
+  const { user, requireAuth } = useAuth()
+  const [usedFree, setUsedFree] = useState(freeDecodeUsed)
   const { token } = useParams()
   const navigate = useNavigate()
   const { confirm, notify } = useDialogs()
@@ -238,16 +261,32 @@ export default function Decoder({ standalone = false }) {
       .catch((err) => setError(err.message))
   }, [token])
 
-  async function submit(e) {
-    e.preventDefault()
+  async function submit(e, justSignedIn = false) {
+    e?.preventDefault()
     setError('')
+    let signedIn = Boolean(user) || justSignedIn
+    if (!signedIn && usedFree) {
+      if (!(await requireAuth(AGAIN))) return
+      signedIn = true
+    }
     setBusy(true)
     try {
       const data = await api('/decoder', { method: 'POST', body: { text } })
+      if (!signedIn) {
+        markFreeDecodeUsed()
+        setUsedFree(true)
+      }
       setResult(data.decode)
       loadSaved()
       if (standalone) navigate(`/decode/${data.decode.share_token}`, { replace: true })
     } catch (err) {
+      setBusy(false)
+      // The server says this visitor already had their free one: sign in, go on.
+      if (!signedIn && err.status === 429 && !err.message.includes('busy')) {
+        markFreeDecodeUsed()
+        setUsedFree(true)
+        if (await requireAuth(AGAIN)) return submit(null, true)
+      }
       setError(err.message)
     } finally {
       setBusy(false)
@@ -290,7 +329,9 @@ export default function Decoder({ standalone = false }) {
             <span className="text-xs text-slate-500">
               {user
                 ? "Up to 5 a day. The results are saved to your list below; the posting itself isn't."
-                : "Free, no account needed (3 a day). The posting itself isn't saved."}
+                : usedFree
+                  ? "You've had your free decode; sign in (free) to decode more."
+                  : "One free decode, no account needed. The posting itself isn't saved."}
             </span>
           </div>
         </form>
@@ -305,7 +346,7 @@ export default function Decoder({ standalone = false }) {
           Reading between the lines… this takes about 10 seconds.
         </p>
       )}
-      {result && <DecodeResult d={result} signedIn={Boolean(user)} />}
+      {result && <DecodeResult d={result} />}
       {token && (
         <Link to={base} className="btn-link">
           Decode another job

@@ -1,5 +1,7 @@
 """Job description decoder: works signed out, quotes the posting, caches, caps."""
 
+from datetime import timedelta
+
 from app.extensions import db
 from app.models import AnonSpend, JdDecode, UsageLimit
 from app.services.limits import month_spend_usd
@@ -66,6 +68,18 @@ def test_signed_out_caps_per_visitor_and_overall(app, client, fire):
     assert decode(client, POSTING + " Another one.", ip="10.0.0.2").status_code == 200
     app.config["ANON_DECODER_DAILY"] = 2
     assert decode(client, POSTING + " Third.", ip="10.0.0.3").status_code == 429
+
+
+def test_one_free_decode_per_visitor_ever(app, client, fire):
+    """T-179: a guest's second decode, even days later, asks them to sign in."""
+    assert app.config["ANON_DECODER_RUNS"] == 1
+    assert decode(client).status_code == 200
+    row = db.session.scalar(db.select(JdDecode))
+    row.created_at = row.created_at - timedelta(days=3)
+    db.session.commit()
+    r = decode(client, POSTING + " Another one.")
+    assert r.status_code == 429 and "log in" in r.get_json()["error"]
+    assert decode(client).status_code == 200  # the same posting again is cached, free
 
 
 def test_signed_in_runs_count_and_can_use_a_saved_jd(app, client, auth, docs, fire):

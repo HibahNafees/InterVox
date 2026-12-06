@@ -83,8 +83,9 @@ class Config:
         for c in os.environ.get("GOOGLE_CLIENT_IDS", "").split(",")
         if c.strip()
     ]
-    # Signed-out decoder use: per visitor (IP) and across all visitors, per day.
-    ANON_DECODER_RUNS = int(os.environ.get("ANON_DECODER_RUNS", "3"))
+    # Signed-out decoder use: per visitor (IP) ever (T-179: one free decode, then
+    # sign in), and across all visitors per day.
+    ANON_DECODER_RUNS = int(os.environ.get("ANON_DECODER_RUNS", "1"))
     ANON_DECODER_DAILY = int(os.environ.get("ANON_DECODER_DAILY", "30"))
     # Tests build reports in the request instead of a background thread.
     REPORTS_INLINE = False

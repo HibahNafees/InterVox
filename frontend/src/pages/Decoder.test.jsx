@@ -69,7 +69,7 @@ describe('job description decoder', () => {
     expect(screen.getByText('ship features every week')).toBeInTheDocument()
     expect(screen.getByText('“stakeholders” × 4')).toBeInTheDocument()
     expect(screen.getByText('How do you handle conflicting asks?')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Sign up free to practice' })).toHaveAttribute('href', '/signup')
+    expect(screen.getByRole('link', { name: 'Practice for this job' })).toHaveAttribute('href', '/setup')
     expect(calls.some((c) => c.key === 'GET /api/auth/me')).toBe(false)
     expect(calls.find((c) => c.key === 'POST /api/decoder').opts.headers.Authorization).toBeUndefined()
   })
@@ -117,11 +117,14 @@ describe('job description decoder', () => {
     expect(screen.getByText('Keeping stakeholders aligned')).toBeInTheDocument()
   })
 
-  it('shows the daily-cap message', async () => {
-    respond({ 'POST /api/decoder': [429, { error: "That's today's free decodes. Sign up (free) to decode more job descriptions." }] })
+  it('asks a visitor who already had their free decode to sign in (T-179)', async () => {
+    const error = "You've had your free decode. Sign up or log in (free) to decode more job descriptions."
+    respond({ 'POST /api/decoder': [429, { error }] })
     renderAt('/decode')
     await paste(await screen.findByLabelText('Job description'), POSTING)
     await userEvent.click(screen.getByRole('button', { name: 'Decode this job' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Sign up (free)')
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Not now' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sign up or log in (free)')
   })
 })

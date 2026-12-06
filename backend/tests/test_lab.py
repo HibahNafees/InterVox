@@ -39,6 +39,21 @@ def test_overview_lists_models_defaults_and_usage(client, auth):
 
 def test_needs_sign_in(client):
     assert client.post("/api/lab/chat", json=CHAT).status_code == 401
+    assert (
+        client.post(
+            "/api/lab/debate", json={"question": "Q", "answer": "A"}
+        ).status_code
+        == 401
+    )
+
+
+def test_guests_see_the_defaults_but_run_nothing(client, fire):
+    """T-179: guests fill the Lab in and sign in when they press Send."""
+    r = client.get("/api/lab")
+    assert r.status_code == 200
+    assert r.get_json()["usage"] == {"used": 0, "cap": 10}
+    assert r.get_json()["defaults"]["costs"]["chat"] == 1
+    assert fire.calls == []
 
 
 def test_prep_chat_uses_documents_and_always_appends_the_guard(

@@ -218,8 +218,81 @@ function GoalCard({ goal, onChange }) {
   )
 }
 
+const FEATURES = [
+  ['/setup', '🎙️', 'Practice interview', 'Answer out loud and get a scored report with a stronger version of every answer.', 'brand'],
+  ['/decoder', '🔍', 'JD decoder', 'See what a job posting really asks for, its red and green flags and the questions to expect.', 'navy'],
+  ['/stories', '📚', 'Story bank', 'Keep your best examples ready, matched to the jobs you go for.', 'green'],
+  ['/debrief', '📝', 'Debrief', 'Had a real interview? Recall the questions and get feedback on your answers.', 'accent'],
+  ['/reverse', '🔄', 'Reverse mode', 'You ask the questions; the AI plays the candidate.', 'navy'],
+  ['/lab', '🧪', 'Chat Lab', 'Prep chat, debates and model comparisons for your résumé and the job.', 'brand'],
+]
+
+// What a visitor who isn't signed in sees (T-179): they can try everything and
+// sign in when they submit.
+function GuestHome() {
+  return (
+    <section className="space-y-8">
+      <div className="relative overflow-hidden rounded-[2rem] border border-blush bg-gradient-to-br from-brand-50 via-surface to-accent-50 p-8 sm:p-10">
+        <div className="grid items-center gap-6 md:grid-cols-[1fr_18rem]">
+          <div>
+            <p className="eyebrow">AI voice practice interviews for any job</p>
+            <h1 className="mt-2 text-4xl font-extrabold sm:text-5xl">Practice the interview before the interview</h1>
+            <p className="mt-3 max-w-xl text-lg text-slate-600">
+              Add your résumé and a job description, answer out loud, and get a scored report with stronger versions of
+              your answers. Set it all up first; you only sign in when you start.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <Link to="/setup" className="btn-primary px-6 py-3 text-base">
+                Start a practice interview <span aria-hidden="true">🚀</span>
+              </Link>
+              <Link to="/decoder" className="btn-secondary">
+                Decode a job description free
+              </Link>
+            </div>
+          </div>
+          <HeroScene className="hidden h-60 md:block" />
+        </div>
+      </div>
+
+      <ol className="grid gap-4 sm:grid-cols-3">
+        {STEPS.map(([icon, title, text, tone], i) => (
+          <li key={title} className="card p-6">
+            <IconTile tone={tone}>{icon}</IconTile>
+            <p className="mt-4 text-xs font-bold text-slate-400">STEP {i + 1}</p>
+            <h2 className="mt-1 text-lg font-bold">{title}</h2>
+            <p className="mt-1 text-sm text-slate-600">{text}</p>
+          </li>
+        ))}
+      </ol>
+
+      <div>
+        <h2 className="text-xl font-bold">Everything you can try</h2>
+        <ul className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(([to, icon, title, text, tone]) => (
+            <li key={to}>
+              <Link to={to} className="card flex h-full gap-4 p-5 transition hover:ring-2 hover:ring-brand-200">
+                <IconTile tone={tone} className="h-10 w-10 shrink-0 text-lg">
+                  {icon}
+                </IconTile>
+                <span>
+                  <span className="block font-semibold text-ink">{title}</span>
+                  <span className="mt-1 block text-sm text-slate-600">{text}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  )
+}
+
 export default function Dashboard() {
   const { user } = useAuth()
+  return user ? <Home user={user} /> : <GuestHome />
+}
+
+function Home({ user }) {
   const [sessions, setSessions] = useState([])
   const [stats, setStats] = useState(null)
   const [expanded, setExpanded] = useState(listExpandedPref)

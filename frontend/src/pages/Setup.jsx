@@ -5,6 +5,8 @@ import DocumentInput from '../components/DocumentInput'
 import GapAnalysis from '../components/GapAnalysis'
 import QuestionsCoach from '../components/QuestionsCoach'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { isDraft, saveDraft } from '../lib/documents'
 import { answerModePref, canRecord, setAnswerModePref } from '../lib/recording'
 import { HANDS_ON, useSmallScreen } from '../lib/useSmallScreen'
 import { usesFireVoice, voicePref } from '../lib/voice'
@@ -100,6 +102,7 @@ function HandsOnCount({ label, name, presets, value, onChange, autoNote }) {
 
 export default function Setup() {
   const navigate = useNavigate()
+  const { requireAuth } = useAuth()
   const small = useSmallScreen()
   const [resumeId, setResumeId] = useState(null)
   const [jdId, setJdId] = useState(null)
@@ -119,13 +122,18 @@ export default function Setup() {
   const [terms, setTerms] = useState({ offer: '', target: '', company: '' })
   const [company, setCompany] = useState(null)
   const [whyUs, setWhyUs] = useState(true)
-  const job = useJobAnalysis(jdId)
+  // A guest's job description is a draft until they sign in (T-179): it isn't
+  // read (a Fire call) before then, so the interview type is the full mixed loop.
+  const jdDraft = isDraft(jdId)
+  const savedJdId = jdDraft ? null : jdId
+  const job = useJobAnalysis(savedJdId)
   const [fits, setFits] = useState([])
   // An interview assigned by a coach (T-166): its job description and length.
   const [params] = useSearchParams()
   const assignmentId = params.get('assignment')
   const [assignment, setAssignment] = useState(null)
   const [jdKey, setJdKey] = useState(0)
+  const [resumeKey, setResumeKey] = useState(0)
   const loadedAssignment = useRef(null)
 
   useEffect(() => {
@@ -144,18 +152,18 @@ export default function Setup() {
   }, [assignmentId])
 
   useEffect(() => {
-    if (!jdId) {
+    if (!savedJdId) {
       setFits([])
       return
     }
     let live = true
-    api(`/stories/suggest?jd_id=${jdId}`)
+    api(`/stories/suggest?jd_id=${savedJdId}`)
       .then((data) => live && setFits(data.stories ?? []))
       .catch(() => live && setFits([]))
     return () => {
       live = false
     }
-  }, [jdId])
+  }, [savedJdId])
   const allModules = job.status === 'ready' ? job.modules : []
   // Phones get no coding or whiteboard rounds: both need a bigger screen (T-150).
   const offered = small ? allModules.filter((m) => !HANDS_ON.includes(m.name)) : allModules
@@ -208,13 +216,19 @@ export default function Setup() {
   async function submit(e) {
     e.preventDefault()
     setError('')
+    // Guests fill everything in, then sign in here; the interview carries on.
+    if (!(await requireAuth('Sign in to start your interview.'))) return
     setBusy(true)
+    let resume = resumeId
+    let jd = jdId
     try {
+      if (isDraft(resume)) resume = await saveDraft('resume', resume)
+      if (isDraft(jd)) jd = await saveDraft('job_description', jd)
       const { session } = await api('/sessions', {
         method: 'POST',
         body: {
-          resume_id: resumeId,
-          jd_id: jdId,
+          resume_id: resume,
+          jd_id: jd,
           duration_min: length,
           difficulty,
           persona,
@@ -257,6 +271,15 @@ export default function Setup() {
     } catch (err) {
       setError(err.message)
       setBusy(false)
+      // Drafts already saved come back as saved documents, the signed-in way.
+      if (isDraft(resumeId) && !isDraft(resume)) {
+        setResumeId(resume)
+        setResumeKey((k) => k + 1)
+      }
+      if (isDraft(jdId) && !isDraft(jd)) {
+        setJdId(jd)
+        setJdKey((k) => k + 1)
+      }
     }
   }
 
@@ -279,9 +302,18 @@ export default function Setup() {
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <DocumentInput kind="resume" value={resumeId} onChange={setResumeId} />
+        <DocumentInput key={resumeKey} kind="resume" value={resumeId} onChange={setResumeId} />
         <DocumentInput key={jdKey} kind="job_description" value={jdId} onChange={setJdId} />
       </div>
+
+      {jdDraft && (
+        <p role="note" className="card p-4 text-sm text-slate-600">
+          <span aria-hidden="true">✨ </span>
+          Choose your options below and press Start. You'll sign in then, and we'll read the job description to build
+          your interview. Signed in, you can also pick the interview type, coding rounds, a gap analysis and company
+          research.
+        </p>
+      )}
 
       {job.status === 'loading' && (
         <p role="status" className="animate-pulse text-sm text-slate-500">
@@ -567,7 +599,14 @@ export default function Setup() {
       )}
       <button
         type="submit"
-        disabled={busy || !resumeId || !jdId || job.status !== 'ready' || !termsReady || (!negotiating && !countsFit)}
+        disabled={
+          busy ||
+          !resumeId ||
+          !jdId ||
+          (!jdDraft && job.status !== 'ready') ||
+          !termsReady ||
+          (!negotiating && !countsFit)
+        }
         className="btn-primary"
       >
         {busy

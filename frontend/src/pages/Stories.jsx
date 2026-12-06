@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { IconTile, Mascot } from '../components/Art'
 import { useDialogs } from '../components/ConfirmDialog'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
 
 const PARTS = [
   ['situation', 'Situation', 'The context'],
@@ -211,15 +212,21 @@ function StoryCard({ story, onChange, onDelete }) {
   )
 }
 
+// A guest has no stories yet (T-179): the page explains where they come from.
+const GUEST_DATA = { stories: [], coverage: null }
+
 export default function Stories() {
-  const [data, setData] = useState(null)
+  const { user } = useAuth()
+  const [loaded, setData] = useState(null)
   const [error, setError] = useState('')
+  const data = user ? loaded : GUEST_DATA
 
   useEffect(() => {
+    if (!user) return
     api('/stories')
       .then(setData)
       .catch((err) => setError(err.message))
-  }, [])
+  }, [user])
 
   if (error) return <p role="alert" className="text-red-600">{error}</p>
   if (!data) return <p className="text-slate-500">Loading…</p>

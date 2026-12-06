@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { DialogProvider } from './components/ConfirmDialog'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
@@ -33,34 +33,39 @@ export default function App() {
         <Route path="/decode" element={<Decoder standalone />} />
         <Route path="/decode/:token" element={<Decoder standalone />} />
         <Route path="/shared/:token" element={<SharedReport />} />
-        <Route
-          element={
-            <ProtectedRoute>
-              <Layout />
-            </ProtectedRoute>
-          }
-        >
+        {/* Guests can open these pages and fill them in; they sign in when they
+            submit (T-179). Pages that only show the user's own data stay behind
+            ProtectedRoute. */}
+        <Route element={<Layout />}>
           <Route index element={<Dashboard />} />
           <Route path="setup" element={<Setup />} />
-          <Route path="account" element={<Account />} />
-          <Route path="admin" element={<Admin />} />
-          <Route path="interview/:id" element={<Interview />} />
-          <Route path="report/:id" element={<Report />} />
-          <Route path="report/:id/cheatsheet" element={<CheatSheet />} />
           <Route path="stories" element={<Stories />} />
           <Route path="decoder" element={<Decoder />} />
           <Route path="decoder/:token" element={<Decoder />} />
           <Route path="debrief" element={<Debrief />} />
           <Route path="lab" element={<Lab />} />
           <Route path="reverse" element={<ReverseSetup />} />
-          <Route path="reverse/:id" element={<Reverse />} />
-          {/* Organizations and the sales demo (T-166): the API 404s anyone not allowed. */}
-          <Route path="demo" element={<Demo />} />
-          <Route path="coach" element={<Coach />} />
-          <Route path="coach/:orgId/candidates/:candidateId" element={<CoachCandidate />} />
-          <Route path="coach/:orgId/candidates/:candidateId/report/:sessionId" element={<CoachReport />} />
-          <Route path="org/:orgId/settings" element={<OrgSettings />} />
-          <Route path="join/:token" element={<Join />} />
+          <Route
+            element={
+              <ProtectedRoute>
+                <Outlet />
+              </ProtectedRoute>
+            }
+          >
+            <Route path="account" element={<Account />} />
+            <Route path="admin" element={<Admin />} />
+            <Route path="interview/:id" element={<Interview />} />
+            <Route path="report/:id" element={<Report />} />
+            <Route path="report/:id/cheatsheet" element={<CheatSheet />} />
+            <Route path="reverse/:id" element={<Reverse />} />
+            {/* Organizations and the sales demo (T-166): the API 404s anyone not allowed. */}
+            <Route path="demo" element={<Demo />} />
+            <Route path="coach" element={<Coach />} />
+            <Route path="coach/:orgId/candidates/:candidateId" element={<CoachCandidate />} />
+            <Route path="coach/:orgId/candidates/:candidateId/report/:sessionId" element={<CoachReport />} />
+            <Route path="org/:orgId/settings" element={<OrgSettings />} />
+            <Route path="join/:token" element={<Join />} />
+          </Route>
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

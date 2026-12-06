@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { IconTile, Mascot } from '../components/Art'
+import DocumentInput from '../components/DocumentInput'
 import Recorder from '../components/Recorder'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { isDraft, saveDraft } from '../lib/documents'
 import { canRecord } from '../lib/recording'
 import { canSpeak, setVoicePref, speakSegments, voicePref, warmUpVoices } from '../lib/voice'
 
@@ -49,6 +52,9 @@ function Pills({ name, options, value, onChange }) {
 
 export function ReverseSetup() {
   const navigate = useNavigate()
+  const { user, requireAuth } = useAuth()
+  // A guest pastes or uploads the job here; it's saved when they sign in (T-179).
+  const [draft, setDraft] = useState(null)
   const [jds, setJds] = useState(null)
   const [jdId, setJdId] = useState('')
   const [profile, setProfile] = useState('surprise')
@@ -58,22 +64,25 @@ export function ReverseSetup() {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    if (!user) return
     api('/documents?kind=job_description')
       .then((d) => {
         setJds(d.documents ?? [])
         if (d.documents?.length) setJdId(String(d.documents[0].id))
       })
       .catch(() => setJds([]))
-  }, [])
+  }, [user])
 
   async function start(e) {
     e.preventDefault()
     setError('')
+    if (!(await requireAuth('Sign in to meet your candidate.'))) return
     setBusy(true)
     try {
+      const jd = isDraft(draft) ? await saveDraft('job_description', draft) : Number(jdId)
       const { reverse } = await api('/reverse', {
         method: 'POST',
-        body: { jd_id: Number(jdId), profile, duration_min: duration },
+        body: { jd_id: jd, profile, duration_min: duration },
       })
       navigate(`/reverse/${reverse.id}`)
     } catch (err) {
@@ -98,7 +107,7 @@ export function ReverseSetup() {
           🔄
         </IconTile>
       </header>
-      {jds && jds.length === 0 ? (
+      {!isDraft(draft) && jds && jds.length === 0 ? (
         <div className="card p-6 text-sm text-slate-600">
           Add a job description first (on{' '}
           <Link to="/setup" className="font-semibold text-brand-700 underline">
@@ -108,16 +117,21 @@ export function ReverseSetup() {
         </div>
       ) : (
         <form onSubmit={start} className="card space-y-5 p-6">
-          <label className="block text-sm font-medium text-slate-700">
-            Job they're applying for
-            <select value={jdId} onChange={(e) => setJdId(e.target.value)} className="field mt-1">
-              {(jds ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
-          </label>
+          {jds || !user ? null : <p className="text-sm text-slate-500">Loading…</p>}
+          {jds ? (
+            <label className="block text-sm font-medium text-slate-700">
+              Job they're applying for
+              <select value={jdId} onChange={(e) => setJdId(e.target.value)} className="field mt-1">
+                {jds.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    {d.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            !user && <DocumentInput kind="job_description" value={draft} onChange={setDraft} />
+          )}
           <div className="space-y-2">
             <p className="text-sm font-medium text-slate-700">Candidate (kept secret until your decision)</p>
             <Pills name="Candidate" options={PROFILES} value={profile} onChange={setProfile} />
@@ -153,7 +167,7 @@ export function ReverseSetup() {
               {error}
             </p>
           )}
-          <button type="submit" disabled={busy || !jdId} className="btn-primary">
+          <button type="submit" disabled={busy || !(jdId || isDraft(draft))} className="btn-primary">
             {busy ? 'Your candidate is on their way…' : 'Meet the candidate'}
           </button>
         </form>

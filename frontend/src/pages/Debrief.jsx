@@ -5,6 +5,8 @@ import { useDialogs } from '../components/ConfirmDialog'
 import DocumentInput from '../components/DocumentInput'
 import Recorder from '../components/Recorder'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { isDraft, saveDraft } from '../lib/documents'
 import { canRecord, MAX_ANSWER_MS } from '../lib/recording'
 
 const EXT = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a' }
@@ -21,11 +23,14 @@ export function NoRecordingsNotice() {
 }
 
 function Item({ n, item, onChange, onRemove, canRemove }) {
+  const { requireAuth } = useAuth()
   const [phase, setPhase] = useState('idle')
   const [error, setError] = useState('')
 
   async function onRecorded(blob, durationMs) {
     setError('')
+    // Turning speech into text is a paid call: guests sign in first (T-179).
+    if (!(await requireAuth('Sign in to turn what you said into text.'))) return
     setPhase('transcribing')
     const form = new FormData()
     form.append('audio', blob, `recall.${EXT[blob.type.split(';')[0]] ?? 'webm'}`)
@@ -95,6 +100,7 @@ function Item({ n, item, onChange, onRemove, canRemove }) {
 
 export default function Debrief() {
   const navigate = useNavigate()
+  const { user, requireAuth } = useAuth()
   const { confirm, notify } = useDialogs()
   const [role, setRole] = useState('')
   const [company, setCompany] = useState('')
@@ -120,25 +126,32 @@ export default function Debrief() {
   }
 
   useEffect(() => {
+    if (!user) return
     api('/debriefs')
       .then((d) => setPast(d.debriefs ?? []))
       .catch(() => {})
-  }, [])
+  }, [user])
 
   const ready = role.trim() && items.some((i) => i.question.trim().length >= 3 && i.answer.trim())
 
   async function submit(e) {
     e.preventDefault()
     setError('')
+    if (!(await requireAuth('Sign in to get your debrief report.'))) return
     setBusy(true)
     try {
+      let jd = jdId
+      if (isDraft(jd)) {
+        jd = await saveDraft('job_description', jd)
+        setJdId(jd)
+      }
       const { debrief } = await api('/debriefs', {
         method: 'POST',
         body: {
           role,
           company: company || null,
           round: round || null,
-          jd_id: jdId,
+          jd_id: jd,
           items: items.filter((i) => i.question.trim().length >= 3 && i.answer.trim()),
         },
       })

@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DialogProvider } from './ConfirmDialog'
 import DocumentInput from './DocumentInput'
 
+// Signed in unless a test says otherwise (guests keep drafts, T-179).
+const auth = vi.hoisted(() => ({ user: { id: 1 } }))
+vi.mock('../lib/auth', () => ({ useAuth: () => auth }))
+
 // DocumentInput asks before deleting through the app's dialog provider.
 const render = (ui) => {
   const out = rtlRender(<DialogProvider>{ui}</DialogProvider>)
@@ -25,7 +29,29 @@ function respond() {
   return sent
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  auth.user = { id: 1 }
+})
+
+describe('guests (T-179)', () => {
+  it('keep an uploaded file in the browser until they sign in', async () => {
+    const sent = respond()
+    auth.user = null
+    const onChange = vi.fn()
+    const { rerender } = render(<DocumentInput kind="resume" value={null} onChange={onChange} />)
+    await userEvent.click(screen.getByRole('tab', { name: 'Upload file' }))
+    const file = new File(['My résumé text'], 'cv.pdf', { type: 'application/pdf' })
+    await userEvent.upload(screen.getByLabelText('Upload your résumé file'), file)
+    expect(onChange).toHaveBeenCalledWith({ file })
+    rerender(<DocumentInput kind="resume" value={{ file }} onChange={onChange} />)
+    expect(screen.getByText('cv.pdf')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Change' }))
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    expect(sent).toEqual([])
+    expect(fetch).not.toHaveBeenCalled()
+  })
+})
 
 describe('document upload', () => {
   // T-30: the bare file input showed no button, so users couldn't see where to click.

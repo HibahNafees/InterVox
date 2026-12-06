@@ -52,13 +52,28 @@ function DemoBar({ user, onBack }) {
   )
 }
 
+function MenuButton({ open, onToggle }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls="main-nav"
+      className="grid h-9 min-w-9 place-items-center rounded-full px-3 font-medium ring-1 ring-line hover:bg-surface sm:hidden"
+    >
+      {open ? 'Close' : 'Menu'}
+    </button>
+  )
+}
+
 export default function Layout() {
-  const { user, logout, backToAdmin } = useAuth()
+  const { user, loading, logout, backToAdmin } = useAuth()
   const navigate = useNavigate()
   const coachOrg = staffOrg(user)
   const nav = [
     ...(coachOrg ? [['/coach', 'Coach']] : []),
-    ...NAV,
+    // Guests see every page and sign in when they submit (T-179).
+    ...(user ? NAV : [['/', 'Home'], ...NAV.slice(1)]),
     ...(user?.is_admin ? [['/admin', 'Admin']] : []),
     ...(user?.can_use_demo ? [['/demo', 'Demo']] : []),
   ]
@@ -106,6 +121,18 @@ export default function Layout() {
               </span>
             )}
           </nav>
+          {!user && !loading && (
+            <div className="ml-auto flex items-center gap-2 text-sm">
+              <ThemeToggle />
+              <Link to="/login" className="btn-link px-2">
+                Log in
+              </Link>
+              <Link to="/signup" className="btn-primary hidden px-4 py-2 text-sm sm:inline-flex">
+                Sign up free
+              </Link>
+              <MenuButton open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} />
+            </div>
+          )}
           {user && (
             <div className="ml-auto flex items-center gap-2 text-sm">
               <span className="hidden sm:flex">
@@ -128,21 +155,13 @@ export default function Layout() {
               <button onClick={() => (user.is_demo ? back() : logout())} className="btn-link hidden sm:inline">
                 Log out
               </button>
-              <button
-                type="button"
-                onClick={() => setMenuOpen((o) => !o)}
-                aria-expanded={menuOpen}
-                aria-controls="main-nav"
-                className="grid h-9 min-w-9 place-items-center rounded-full px-3 font-medium ring-1 ring-line hover:bg-surface sm:hidden"
-              >
-                {menuOpen ? 'Close' : 'Menu'}
-              </button>
+              <MenuButton open={menuOpen} onToggle={() => setMenuOpen((o) => !o)} />
             </div>
           )}
         </div>
       </header>
       <main className="mx-auto max-w-5xl px-4 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pt-10 sm:pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
-        <Outlet />
+        {loading ? <p className="text-slate-500">Loading…</p> : <Outlet />}
       </main>
     </div>
   )

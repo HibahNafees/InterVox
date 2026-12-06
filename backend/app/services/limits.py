@@ -158,20 +158,23 @@ def check_can_decode(user_id: int | None, ip_hash: str | None) -> None:
                 "Come back tomorrow."
             )
         return
-    start = datetime.combine(today(), datetime.min.time())
-    runs = (
-        db.select(func.count())
-        .select_from(JdDecode)
-        .where(JdDecode.user_id.is_(None), JdDecode.created_at >= start)
+    signed_out = (
+        db.select(func.count()).select_from(JdDecode).where(JdDecode.user_id.is_(None))
     )
+    # Per visitor it's ever, not per day (T-179): one free decode, then sign in.
     if (
-        db.session.scalar(runs.where(JdDecode.ip_hash == ip_hash))
+        db.session.scalar(signed_out.where(JdDecode.ip_hash == ip_hash))
         >= cfg["ANON_DECODER_RUNS"]
     ):
         raise LimitReached(
-            "That's today's free decodes. Sign up (free) to decode more job descriptions."
+            "You've had your free decode. Sign up or log in (free) to decode more "
+            "job descriptions."
         )
-    if db.session.scalar(runs) >= cfg["ANON_DECODER_DAILY"]:
+    start = datetime.combine(today(), datetime.min.time())
+    if (
+        db.session.scalar(signed_out.where(JdDecode.created_at >= start))
+        >= cfg["ANON_DECODER_DAILY"]
+    ):
         raise LimitReached(
             "The free decoder is busy today. Sign up (free) or try again tomorrow."
         )

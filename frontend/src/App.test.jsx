@@ -30,8 +30,10 @@ afterEach(() => vi.unstubAllGlobals())
 const ADA = { id: 1, name: 'Ada', email: 'ada@example.com' }
 
 describe('auth flow', () => {
-  it('redirects logged-out users to the login page', () => {
+  it('shows logged-out visitors the site, and the login page for their own pages (T-179)', () => {
     renderAt('/')
+    expect(screen.getByRole('link', { name: /Start a practice interview/ })).toHaveAttribute('href', '/setup')
+    renderAt('/report/3')
     expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument()
   })
 
@@ -70,7 +72,7 @@ describe('auth flow', () => {
   it('drops an expired token and returns to login', async () => {
     localStorage.setItem('mi_token', 'old')
     mockFetch(() => [401, { error: 'Your session expired; please log in again' }])
-    renderAt('/')
+    renderAt('/account')
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
     expect(localStorage.getItem('mi_token')).toBeNull()
   })

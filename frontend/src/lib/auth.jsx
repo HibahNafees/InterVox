@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import SignInDialog from '../components/SignInDialog'
 import { api, getAdminToken, getToken, setAdminToken, setToken } from './api'
 
 const AuthContext = createContext(null)
@@ -51,11 +52,39 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  const handleAuth = useCallback((data) => {
-    setToken(data.access_token)
-    setUser(data.user)
-    setNotice('')
+  // Guests fill in forms freely and sign in only when they submit (T-179):
+  // `await requireAuth('Sign in to start your interview.')` is true once they
+  // are signed in (at once if they already were), false if they close the box.
+  const [gate, setGate] = useState(null)
+  const gateRef = useRef(null)
+  const userRef = useRef(null)
+  userRef.current = user
+
+  const closeGate = useCallback((result) => {
+    gateRef.current?.resolve(result)
+    gateRef.current = null
+    setGate(null)
   }, [])
+
+  const requireAuth = useCallback((reason = '') => {
+    if (userRef.current) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      gateRef.current?.resolve(false)
+      gateRef.current = { reason, resolve }
+      setGate(gateRef.current)
+    })
+  }, [])
+
+  const handleAuth = useCallback(
+    (data) => {
+      setToken(data.access_token)
+      setUser(data.user)
+      userRef.current = data.user
+      setNotice('')
+      if (gateRef.current) closeGate(true)
+    },
+    [closeGate],
+  )
 
   const login = useCallback(
     async (email, password) =>
@@ -85,8 +114,11 @@ export function AuthProvider({ children }) {
   }, [])
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, googleLogin, logout, notice, viewAsDemo, backToAdmin }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, signup, googleLogin, logout, notice, viewAsDemo, backToAdmin, requireAuth }}
+    >
       {children}
+      {gate && <SignInDialog reason={gate.reason} login={login} signup={signup} onCancel={() => closeGate(false)} />}
     </AuthContext.Provider>
   )
 }

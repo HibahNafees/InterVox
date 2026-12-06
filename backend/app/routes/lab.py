@@ -1,5 +1,5 @@
-from flask import Blueprint, jsonify, request
-from flask_jwt_extended import jwt_required
+from flask import Blueprint, current_app, jsonify, request
+from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_request
 from pydantic import BaseModel, Field, ValidationError
 
 from ..services import lab
@@ -39,9 +39,16 @@ def _with_usage(user_id: int, **body):
 
 
 @bp.get("")
-@jwt_required()
 def overview():
-    """Defaults for Settings (and Reset), the model list and today's usage."""
+    """Defaults for Settings (and Reset), the model list and today's usage.
+
+    Open to guests (T-179) so they can fill the Lab in before signing in; they
+    see a fresh day's usage and nothing runs until they sign in.
+    """
+    verify_jwt_in_request(optional=True)
+    if get_jwt_identity() is None:
+        usage = {"used": 0, "cap": current_app.config["LAB_DAILY_CALLS"]}
+        return jsonify(defaults=lab.defaults(), usage=usage)
     return _with_usage(current_user_id(), defaults=lab.defaults())
 
 

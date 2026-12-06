@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { IconTile } from '../components/Art'
 import DocumentInput from '../components/DocumentInput'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { isDraft, saveDraft } from '../lib/documents'
 
 const SETTINGS_KEY = 'intervox_lab_settings'
 const TABS = [
@@ -83,6 +85,7 @@ function TempSlider({ value, max, onChange, label }) {
 }
 
 function PrepChat({ settings, left, cost, onUsage }) {
+  const { requireAuth } = useAuth()
   const [resumeId, setResumeId] = useState(null)
   const [jdId, setJdId] = useState(null)
   const [messages, setMessages] = useState([])
@@ -94,15 +97,21 @@ function PrepChat({ settings, left, cost, onUsage }) {
     e.preventDefault()
     const content = text.trim()
     if (!content) return
+    // Guests type first and sign in on Send (T-179).
+    if (!(await requireAuth('Sign in to chat with the prep coach.'))) return
     const next = [...messages, { role: 'user', content }]
     setMessages(next)
     setText('')
     setError('')
     setBusy(true)
     try {
+      let resume = resumeId
+      let jd = jdId
+      if (isDraft(resume)) setResumeId((resume = await saveDraft('resume', resume)))
+      if (isDraft(jd)) setJdId((jd = await saveDraft('job_description', jd)))
       const data = await api('/lab/chat', {
         method: 'POST',
-        body: { messages: next, resume_id: resumeId, jd_id: jdId, settings },
+        body: { messages: next, resume_id: resume, jd_id: jd, settings },
       })
       setMessages([...next, { role: 'assistant', content: data.reply }])
       onUsage(data.usage)
@@ -171,6 +180,7 @@ function PrepChat({ settings, left, cost, onUsage }) {
 }
 
 function Debate({ settings, left, cost, onUsage }) {
+  const { requireAuth } = useAuth()
   const [question, setQuestion] = useState('')
   const [answer, setAnswer] = useState('')
   const [result, setResult] = useState(null)
@@ -180,6 +190,7 @@ function Debate({ settings, left, cost, onUsage }) {
   async function run(e) {
     e.preventDefault()
     setError('')
+    if (!(await requireAuth('Sign in to start the debate.'))) return
     setBusy(true)
     try {
       const data = await api('/lab/debate', { method: 'POST', body: { question, answer, settings } })
@@ -263,6 +274,7 @@ function Debate({ settings, left, cost, onUsage }) {
 }
 
 function Compare({ defaults, left, cost, onUsage }) {
+  const { requireAuth } = useAuth()
   const [prompt, setPrompt] = useState('')
   const [sides, setSides] = useState([
     { model: defaults.model, temperature: 0 },
@@ -285,6 +297,7 @@ function Compare({ defaults, left, cost, onUsage }) {
   async function run(e) {
     e.preventDefault()
     setError('')
+    if (!(await requireAuth('Sign in to compare the replies.'))) return
     setBusy(true)
     try {
       const data = await api('/lab/compare', { method: 'POST', body: { prompt, sides } })
@@ -417,6 +430,7 @@ function SettingsTab({ defaults, settings, onChange }) {
 }
 
 export default function Lab() {
+  const { user } = useAuth()
   const [defaults, setDefaults] = useState(null)
   const [usage, setUsage] = useState(null)
   const [settings, setSettings] = useState(null)
@@ -431,7 +445,8 @@ export default function Lab() {
         setSettings(usable(loadSettings(), data.defaults))
       })
       .catch((err) => setError(err.message))
-  }, [])
+    // Again after a guest signs in, for their real usage today (T-179).
+  }, [user])
 
   function changeSettings(next) {
     saveSettings(next)

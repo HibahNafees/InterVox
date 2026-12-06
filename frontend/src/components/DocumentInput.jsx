@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { isDraft } from '../lib/documents'
 import { useDialogs } from './ConfirmDialog'
 
 const LABELS = { resume: 'Your résumé', job_description: 'Job description' }
@@ -7,7 +9,11 @@ const ICONS = { resume: '📄', job_description: '💼' }
 
 // Pick a saved document, upload a PDF/.txt, or paste text. Calls onChange(docId).
 // `optional`: nothing is picked until the user picks (onChange(null) = none).
+// Signed out (T-179), nothing is sent: onChange gets a draft, { text } or
+// { file }, which the page saves with saveDraft() once the guest signs in.
 export default function DocumentInput({ kind, value, onChange, optional = false, hint = '' }) {
+  const { user } = useAuth()
+  const guest = !user
   const [docs, setDocs] = useState([])
   const { confirm, notify } = useDialogs()
   const [mode, setMode] = useState('paste')
@@ -16,6 +22,7 @@ export default function DocumentInput({ kind, value, onChange, optional = false,
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    if (guest) return
     api(`/documents?kind=${kind}`)
       .then((data) => {
         setDocs(data.documents)
@@ -38,6 +45,11 @@ export default function DocumentInput({ kind, value, onChange, optional = false,
 
   async function save(body) {
     setError('')
+    if (guest) {
+      setText('')
+      onChange(body instanceof FormData ? { file: body.get('file') } : { text: body.text })
+      return
+    }
     setBusy(true)
     try {
       added((await api('/documents', { method: 'POST', body })).document)
@@ -115,6 +127,7 @@ export default function DocumentInput({ kind, value, onChange, optional = false,
         {LABELS[kind]}
         {hint && <span className="text-sm font-normal text-slate-400">{hint}</span>}
       </p>
+      {!isDraft(value) && (
       <div className="mb-4 inline-flex gap-1 rounded-full bg-slate-100 p-1 text-sm" role="tablist">
         {tabs.map(([key, label]) => (
           <button
@@ -131,7 +144,21 @@ export default function DocumentInput({ kind, value, onChange, optional = false,
           </button>
         ))}
       </div>
+      )}
 
+      {isDraft(value) ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="chip bg-emerald-50 text-emerald-700">✓ Ready</span>
+          <span className="min-w-0 flex-1 truncate text-slate-700">
+            {value.file ? value.file.name : `Pasted text, ${value.text.trim().split(/\s+/).length} words`}
+          </span>
+          <button type="button" onClick={() => onChange(null)} className="btn-link shrink-0 text-sm">
+            Change
+          </button>
+          <p className="w-full text-xs text-slate-500">Saved to your account when you sign in to start.</p>
+        </div>
+      ) : (
+        <>
       {mode === 'saved' && (
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -239,6 +266,9 @@ export default function DocumentInput({ kind, value, onChange, optional = false,
             className="sr-only"
           />
         </label>
+      )}
+
+        </>
       )}
 
       {error && (
