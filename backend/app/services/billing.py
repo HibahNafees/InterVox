@@ -231,12 +231,16 @@ def release(user_id: int, feature: str, n: int = 1) -> None:
 
 @contextmanager
 def using(
-    user_id: int | None, feature: str, n: int = 1, minutes: int | None = None
+    user_id: int | None,
+    feature: str,
+    n: int = 1,
+    minutes: int | None = None,
+    offset: int = 0,
 ) -> Iterator[bool]:
     """Reserve n free uses for the work in the block; give them back if it fails.
 
     Yields whether uses were taken (False for Premium, exempt, payments off)."""
-    taken = reserve(user_of(user_id), feature, n, minutes)
+    taken = reserve(user_of(user_id), feature, n, minutes, offset)
     try:
         yield taken
     except BaseException:
@@ -259,6 +263,17 @@ def user_of(user_id: int | None) -> User | None:
 
 
 # --- what the website shows ------------------------------------------------------
+
+
+def offsets(user: User) -> dict[str, int]:
+    """Uses made before signing in that count (signed-out decodes from this visitor)."""
+    from flask import has_request_context, request
+
+    from .decoder import ip_hash, visitor_decodes
+
+    if not has_request_context() or not paywalled(user):
+        return {}
+    return {"decoder": visitor_decodes(ip_hash(request.remote_addr))}
 
 
 def allowances(user: User, offsets: dict[str, int] | None = None) -> dict:

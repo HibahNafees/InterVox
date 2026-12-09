@@ -31,7 +31,8 @@ def delete_user(user_id: int) -> None:
     not-tied-to-a-user rows), so deleting an account can't reset the budget.
     """
     for row in db.session.scalars(select(UsageLimit).filter_by(user_id=user_id)):
-        spend = float(row.fire_spend_usd or 0)
+        # Only budget spend moves: Premium and admin spend stays outside it.
+        spend = float(row.fire_spend_usd or 0) - float(row.exempt_spend_usd or 0)
         if not spend and not row.llm_calls:
             continue
         anon = db.session.get(AnonSpend, row.date)

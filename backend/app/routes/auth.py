@@ -11,7 +11,16 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..extensions import db
 from ..models import User
-from ..services import access, admin, google_auth, orgs, privacy, ratelimit
+from ..services import (
+    access,
+    admin,
+    billing,
+    google_auth,
+    orgs,
+    privacy,
+    ratelimit,
+    stripe_billing,
+)
 from .common import first_error
 
 bp = Blueprint("auth", __name__)
@@ -170,6 +179,11 @@ def delete_me():
             return jsonify(error="Incorrect password"), 403
     elif body.email.strip().lower() != user.email:
         return jsonify(error="Type your account's email to confirm"), 403
+    try:
+        # Cancel any subscription first: a deleted account is never charged.
+        stripe_billing.forget_customer(user.id)
+    except stripe_billing.BillingError as err:
+        return jsonify(error=err.message), err.status
     privacy.delete_user(user.id)
     return jsonify(ok=True)
 
@@ -187,6 +201,9 @@ def me():
     if access.can_use_orgs(user, claims):
         data["orgs"] = orgs.memberships(user.id)
         data["can_use_demo"] = access.can_use_demo(user)
+    # Billing only where payments apply (T-204): unchanged for everyone else.
+    if billing.applies(user):
+        data["billing"] = billing.summary(user, billing.offsets(user))
     if user.is_demo:
         data["is_demo"] = True
         data["demo_role"] = (

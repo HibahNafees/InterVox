@@ -84,6 +84,18 @@ def text_hash(jd: str) -> str:
     return hashlib.sha256(_norm(jd).encode()).hexdigest()
 
 
+def visitor_decodes(visitor: str | None) -> int:
+    """Signed-out decodes from this visitor: they count toward the free three
+    once the visitor has an account (T-204)."""
+    if not visitor:
+        return 0
+    return db.session.scalar(
+        db.select(db.func.count())
+        .select_from(JdDecode)
+        .where(JdDecode.user_id.is_(None), JdDecode.ip_hash == visitor)
+    )
+
+
 def ip_hash(ip: str | None) -> str | None:
     if not ip:
         return None
@@ -162,7 +174,8 @@ def decode(jd: str, user_id: int | None, ip: str | None) -> JdDecode:
         return cached  # same posting decoded before: no Fire call, no cap used
     visitor = ip_hash(ip)
     limits.check_can_decode(user_id, visitor)
-    with billing.using(user_id, "decoder"):
+    offset = visitor_decodes(visitor) if user_id is not None else 0
+    with billing.using(user_id, "decoder", offset=offset):
         out = chat_json(
             user_id,
             render("jd_decode", jd=jd, signals=signals(jd)),

@@ -76,6 +76,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
 
     from . import models  # noqa: F401  (register tables with SQLAlchemy)
     from .routes.admin import bp as admin_bp
+    from .routes.billing import bp as billing_bp
     from .routes.auth import bp as auth_bp
     from .routes.common import register_error_handlers
     from .routes.company import bp as company_bp
@@ -103,6 +104,7 @@ def create_app(config_class: type[Config] = Config) -> Flask:
     app.register_blueprint(lab_bp, url_prefix="/api/lab")
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(billing_bp, url_prefix="/api/billing")
     app.register_blueprint(demo_bp, url_prefix="/api/demo")
     app.register_blueprint(orgs_bp, url_prefix="/api/orgs")
     app.register_blueprint(documents_bp, url_prefix="/api/documents")
