@@ -133,6 +133,18 @@ function AssignDialog({ org, candidates, onClose, onDone }) {
   )
 }
 
+const SAMPLE_INVITE_MSG =
+  'This is a sample link, so it won’t work: Northstar is a demo agency and nobody can join it.'
+
+// A random token that looks like a real invite link's.
+function sampleToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24))
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+}
+
 export default function Coach() {
   const { user } = useAuth()
   const { notify } = useDialogs()
@@ -141,6 +153,7 @@ export default function Coach() {
   const [error, setError] = useState('')
   const [assigning, setAssigning] = useState(false)
   const [invite, setInvite] = useState('')
+  const [sampleNote, setSampleNote] = useState(false)
 
   const load = useCallback(() => {
     if (!mine) return
@@ -166,6 +179,13 @@ export default function Coach() {
   const flagged = shared.filter((c) => c.needs_practice.length)
 
   async function makeInvite() {
+    // The demo agency is fictional, so its link is a sample made here; the API
+    // refuses demo invites (T-202). Copy explains instead of copying (T-203).
+    if (org.is_demo) {
+      setInvite(`${window.location.origin}/join/${sampleToken()}`)
+      setSampleNote(false)
+      return
+    }
     try {
       const { token } = await api(`/orgs/${org.id}/invites`, { method: 'POST' })
       setInvite(`${window.location.origin}/join/${token}`)
@@ -203,10 +223,19 @@ export default function Coach() {
           <input readOnly value={invite} className="field flex-1 py-1.5 text-sm" aria-label="Invite link" onFocus={(e) => e.target.select()} />
           <button
             className="btn-secondary"
-            onClick={() => navigator.clipboard?.writeText(invite).then(() => notify('Link copied'), () => {})}
+            onClick={() =>
+              org.is_demo
+                ? setSampleNote(true)
+                : navigator.clipboard?.writeText(invite).then(() => notify('Link copied'), () => {})
+            }
           >
             Copy
           </button>
+          {sampleNote && (
+            <p role="alert" className="w-full text-sm font-medium text-amber-800">
+              {SAMPLE_INVITE_MSG}
+            </p>
+          )}
         </div>
       )}
 

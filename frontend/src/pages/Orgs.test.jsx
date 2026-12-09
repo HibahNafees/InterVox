@@ -96,7 +96,7 @@ describe('admin demo', () => {
   it('views as the demo coach, shows the Demo bar, and goes back to admin', async () => {
     localStorage.setItem('mi_token', 'admin-tok')
     let me = ADMIN
-    mockFetch({
+    const calls = mockFetch({
       'GET /api/auth/me': () => ok({ user: me }),
       'GET /api/admin/usage': { usage: { budget_usd: 1, month_spend_usd: 0, budget_left_usd: 1, paused: false, users_total: 1, days: [], top_users: [] } },
       'GET /api/demo': DEMO,
@@ -124,6 +124,16 @@ describe('admin demo', () => {
     expect(screen.getByText('Needs practice', { selector: 'span' })).toBeInTheDocument()
     expect(screen.getByText(/Waiting for consent/)).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Pat Private' })).not.toBeInTheDocument()
+
+    // A sample invite link: shown, but Copy says it won't work (T-203).
+    const writeText = vi.fn(() => Promise.resolve())
+    Object.assign(navigator, { clipboard: { writeText } })
+    fireEvent.click(screen.getByRole('button', { name: 'Invite a candidate' }))
+    expect(screen.getByRole('textbox', { name: 'Invite link' }).value).toMatch(/\/join\/[\w-]{32}$/)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('sample link, so it won’t work')
+    expect(writeText).not.toHaveBeenCalled()
+    expect(calls.some((c) => c.includes('/invites'))).toBe(false)
 
     me = ADMIN
     fireEvent.click(screen.getByRole('button', { name: 'Back to admin' }))
