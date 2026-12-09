@@ -6,6 +6,7 @@ from app.extensions import db
 from app.models import (
     Assignment,
     Organization,
+    OrgInvite,
     OrgMember,
     QuestionBankItem,
     Report,
@@ -226,11 +227,27 @@ def test_demo_users_cannot_join_or_create_orgs(app, client, view_as, admin):
     # A real admin can't join the demo org by invite either.
     coach = view_as("coach")
     org = client.get("/api/auth/me", headers=coach).get_json()["user"]["orgs"][0]["id"]
-    token = client.post(f"/api/orgs/{org}/invites", headers=coach).get_json()["token"]
+    invite = orgs.create_invite(org, demo.account("coach").id)
     assert (
-        client.post(f"/api/orgs/invites/{token}/accept", headers=admin).status_code
+        client.get(f"/api/orgs/invites/{invite.token}", headers=admin).status_code
         == 404
     )
+    assert (
+        client.post(
+            f"/api/orgs/invites/{invite.token}/accept", headers=admin
+        ).status_code
+        == 404
+    )
+
+
+def test_demo_coach_gets_no_invite_link(app, client, view_as):
+    # A link nobody can use would only ever show "expired" (T-202).
+    coach = view_as("coach")
+    org = client.get("/api/auth/me", headers=coach).get_json()["user"]["orgs"][0]["id"]
+    res = client.post(f"/api/orgs/{org}/invites", headers=coach)
+    assert res.status_code == 403
+    assert "demo" in res.get_json()["error"]
+    assert db.session.scalar(db.select(db.func.count(OrgInvite.id))) == 0
 
 
 def test_demo_reset_cli(app, fire):

@@ -21,6 +21,12 @@ LOGO_RE = re.compile(r"^data:image/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=
 MAX_LOGO_CHARS = 140_000  # ~100 KB image
 
 
+DEMO_INVITE_MSG = (
+    "Invite links are turned off in the demo: Northstar is a sample agency, "
+    "so nobody can join it."
+)
+
+
 def _bad(err: ValidationError):
     return jsonify(error=first_error(err)), 400
 
@@ -168,6 +174,9 @@ def invite_preview(user: User, token: str):
     if invite is None:
         return not_found()
     org = db.session.get(Organization, invite.org_id)
+    # The demo agency is fictional: nobody can join it (T-202).
+    if org.is_demo:
+        return not_found()
     m = orgs.member(org.id, user.id)
     return jsonify(org=orgs.org_dict(org), member=m is not None)
 
@@ -264,6 +273,11 @@ def members(user: User, org_id: int):
 def create_invite(user: User, org_id: int):
     if orgs.staff(org_id, user.id) is None:
         return not_found()
+    org = db.session.get(Organization, org_id)
+    # Nobody can join the fictional demo agency, so don't hand out a link
+    # that can only ever fail (T-202).
+    if org.is_demo:
+        return jsonify(error=DEMO_INVITE_MSG), 403
     invite = orgs.create_invite(org_id, user.id)
     return (
         jsonify(token=invite.token, expires_at=invite.expires_at.isoformat() + "Z"),

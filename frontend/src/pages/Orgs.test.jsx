@@ -207,6 +207,6 @@ describe('candidates', () => {
     localStorage.setItem('mi_token', 'tok')
     mockFetch({ 'GET /api/auth/me': { user: { ...REGULAR, orgs: [] } }, 'GET /api/orgs/invites/old': notFound })
     renderAt('/join/old')
-    expect(await screen.findByRole('alert')).toHaveTextContent('invalid or has expired')
+    expect(await screen.findByRole('alert')).toHaveTextContent('may have expired, or invites aren’t open to your account yet')
   })
 })

@@ -20,7 +20,13 @@ export default function Join() {
         setOrg(data.org)
         setJoined(data.member)
       })
-      .catch(() => setError('This invite link is invalid or has expired.'))
+      // The API answers 404 for a wrong or expired link and also for an account the
+      // organization feature isn't open to yet, so name every case (T-202).
+      .catch(() =>
+        setError(
+          'This invite link can’t be used. It may have expired, or invites aren’t open to your account yet. Ask your coach for a new link.',
+        ),
+      )
   }, [token])
 
   async function join() {
