@@ -1,3 +1,4 @@
+from .billing import BillingAccount, FreeUse, StripeEvent
 from .decoder import AnonSpend, JdDecode, SavedDecode
 from .documents import Document, JdAnalysis
 from .extras import CompanyResearch, GapAnalysis
@@ -11,10 +12,12 @@ __all__ = [
     "AnonSpend",
     "Answer",
     "Assignment",
+    "BillingAccount",
     "CompanyResearch",
     "Debrief",
     "Document",
     "Evaluation",
+    "FreeUse",
     "GapAnalysis",
     "JdAnalysis",
     "JdDecode",
@@ -29,6 +32,7 @@ __all__ = [
     "SavedDecode",
     "Session",
     "Story",
+    "StripeEvent",
     "UsageLimit",
     "User",
 ]

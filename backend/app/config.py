@@ -87,6 +87,22 @@ class Config:
     # sign in), and across all visitors per day.
     ANON_DECODER_RUNS = int(os.environ.get("ANON_DECODER_RUNS", "1"))
     ANON_DECODER_DAILY = int(os.environ.get("ANON_DECODER_DAILY", "30"))
+    # Premium payments (T-204): "off" (default: nothing changes), "test" (paywall
+    # and pricing only for PAYMENTS_TEST_EMAILS, Stripe test keys) or "on".
+    PAYMENTS = os.environ.get("PAYMENTS", "off").strip().lower()
+    PAYMENTS_TEST_EMAILS = {
+        e.strip().lower()
+        for e in os.environ.get("PAYMENTS_TEST_EMAILS", "").split(",")
+        if e.strip()
+    }
+    STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+    STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+    # Price ids from the Stripe dashboard, so prices change there, not in code.
+    STRIPE_PRICE_MONTHLY = os.environ.get("STRIPE_PRICE_MONTHLY", "")
+    STRIPE_PRICE_3MONTH = os.environ.get("STRIPE_PRICE_3MONTH", "")
+    STRIPE_PRICE_YEARLY = os.environ.get("STRIPE_PRICE_YEARLY", "")
+    # How long the one-time Premium pass lasts.
+    PASS_DAYS = int(os.environ.get("PASS_DAYS", "90"))
     # Tests build reports in the request instead of a background thread.
     REPORTS_INLINE = False
     MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -114,6 +130,14 @@ class TestConfig(Config):
     # Pinned: a raised budget in the dev .env must not change the tests (T-115).
     FIRE_MONTHLY_BUDGET_USD = 1.0
     REPORTS_INLINE = True
+    # Pinned: payments stay off unless a test turns them on.
+    PAYMENTS = "off"
+    PAYMENTS_TEST_EMAILS: set = set()
+    STRIPE_SECRET_KEY = "sk_test_dummy"
+    STRIPE_WEBHOOK_SECRET = "whsec_test_dummy"
+    STRIPE_PRICE_MONTHLY = "price_monthly"
+    STRIPE_PRICE_3MONTH = "price_3month"
+    STRIPE_PRICE_YEARLY = "price_yearly"
     # Most tests start straight at the first planned question.
     ICEBREAKER = False
     CANDIDATE_QUESTIONS = False

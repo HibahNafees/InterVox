@@ -109,3 +109,8 @@ class UsageLimit(db.Model):
     fire_spend_usd: Mapped[float] = mapped_column(
         Numeric(10, 6, asdecimal=False), nullable=False, default=0
     )
+    # The part of fire_spend_usd made by Premium users and admins (T-204): it
+    # doesn't count toward the monthly budget, which limits free users only.
+    exempt_spend_usd: Mapped[float] = mapped_column(
+        Numeric(10, 6, asdecimal=False), nullable=False, default=0, server_default="0"
+    )

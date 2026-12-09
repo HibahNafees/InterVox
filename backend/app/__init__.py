@@ -33,6 +33,22 @@ def _check_production(app: Flask) -> None:
         problems.append("CORS_ORIGINS must list the real frontend URL(s)")
     if app.debug:
         problems.append("debug mode must be off")
+    payments = app.config.get("PAYMENTS", "off")
+    if payments in ("test", "on"):
+        for key in (
+            "STRIPE_SECRET_KEY",
+            "STRIPE_WEBHOOK_SECRET",
+            "STRIPE_PRICE_MONTHLY",
+            "STRIPE_PRICE_3MONTH",
+            "STRIPE_PRICE_YEARLY",
+        ):
+            if not app.config.get(key):
+                problems.append(f"{key} is not set (PAYMENTS={payments})")
+        # Testers must never be charged for real.
+        if payments == "test" and not app.config.get(
+            "STRIPE_SECRET_KEY", ""
+        ).startswith(("sk_test_", "rk_test_")):
+            problems.append("PAYMENTS=test needs a Stripe test key (sk_test_...)")
     if problems:
         raise RuntimeError("Unsafe production settings: " + "; ".join(problems))
 

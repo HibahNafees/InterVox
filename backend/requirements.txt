@@ -11,3 +11,4 @@ requests==2.34.2
 pypdf==6.20.0
 gunicorn==26.2.0
 google-auth==2.62.1
+stripe==17.1.0

@@ -28,6 +28,11 @@ EXPECTED_TABLES = {
     "org_invites",
     "assignments",
     "report_comments",
+    # Premium billing (T-204): Stripe customer/plan, free uses, handled webhooks.
+    # No card data is ever stored.
+    "billing_accounts",
+    "free_uses",
+    "stripe_events",
 }
 
 
