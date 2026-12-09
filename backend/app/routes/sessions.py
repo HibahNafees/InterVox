@@ -13,6 +13,7 @@ from pydantic import (
 from ..extensions import db
 from ..models import Answer, CompanyResearch, Session, User
 from ..services import (
+    billing,
     interviewer,
     limits,
     panel,
@@ -119,6 +120,45 @@ class TurnBody(BaseModel):
             # Cut off before a word: saved as no answer, scored as too short.
             self.text = interviewer.NO_ANSWER_IN_TIME
         return self
+
+
+HANDS_ON = ("coding", "system_design")
+
+
+def _free_features(body: "CreateBody") -> list[str]:
+    """The free allowances a new interview uses (panel with pressure uses both)."""
+    if body.format == "negotiation":
+        return ["negotiation"]
+    if body.format == "panel":
+        return ["panel"] + (["pressure"] if body.pressure_level else [])
+    return ["pressure"] if body.pressure_level else ["interview"]
+
+
+def _free_hands_on(focus: str, wanted: int | None, module: str) -> int:
+    """How many of a hands-on round a free account gets: only what they pick
+    (1 at most), never extra ones the plan would decide on."""
+    n = 1 if wanted is None and focus == module else (wanted or 0)
+    if n > 1:
+        one = billing.LABELS[module][0]
+        raise billing.PaymentRequired(
+            module,
+            f"Free interviews include 1 {one}. Choose 1, or upgrade to Premium "
+            "for more.",
+        )
+    return n
+
+
+def _hands_on_in(plan: "planning.PlanOut", module: str) -> int:
+    return sum(len(s.questions) for s in plan.sections if s.module == module)
+
+
+def give_back_free_uses(session: Session) -> None:
+    """An interview that never started returns the free uses it reserved."""
+    for feature, n in ((session.plan_json or {}).get("free_uses") or {}).items():
+        billing.release(session.user_id, feature, n)
+    if session.plan_json and session.plan_json.get("free_uses"):
+        session.plan_json = {**session.plan_json, "free_uses": {}}
+        db.session.commit()
 
 
 def owned_session(session_id: int) -> Session | None:
@@ -228,6 +268,45 @@ def create():
 
     limits.check_can_plan(user_id)
     limits.check_can_start(user_id, body.duration_min)
+
+    # Free allowances (T-204): checked and reserved before any Fire call.
+    user = billing.user_of(user_id)
+    features = _free_features(body)
+    for feature in features:
+        billing.check_minutes(user, feature, body.duration_min)
+    hands_on = {"coding": body.coding_problems, "system_design": body.system_design}
+    if billing.paywalled(user):
+        hands_on = {m: _free_hands_on(body.focus, n, m) for m, n in hands_on.items()}
+    reserved: dict[str, int] = {}
+    try:
+        for feature in features:
+            if billing.reserve(user, feature):
+                reserved[feature] = 1
+        for module, n in hands_on.items():
+            if n and billing.reserve(user, module, n):
+                reserved[module] = n
+        session = _create(body, user_id, resume, jd, hands_on, reserved)
+    except BaseException:
+        db.session.rollback()
+        for feature, n in reserved.items():
+            billing.release(user_id, feature, n)
+        raise
+    if isinstance(session, tuple):  # an error response: nothing was used
+        for feature, n in reserved.items():
+            billing.release(user_id, feature, n)
+        return session
+    return jsonify(session=session_dict(session, detail=True)), 201
+
+
+def _create(
+    body: "CreateBody",
+    user_id: int,
+    resume,
+    jd,
+    hands_on: dict[str, int | None],
+    reserved: dict[str, int],
+):
+    """Plan the interview: a Session, or an error response."""
     analysis = planning.analyze_jd(user_id, jd)
     summary = planning.analysis_summary(analysis)
     research = None
@@ -254,8 +333,8 @@ def create():
             body.duration_min,
             body.difficulty,
             body.focus,
-            coding=body.coding_problems,
-            system_design=body.system_design,
+            coding=hands_on["coding"],
+            system_design=hands_on["system_design"],
             pressure_level=body.pressure_level,
         )
         rubric = planning.build_rubric(user_id, analysis, body.difficulty, body.focus)
@@ -266,6 +345,19 @@ def create():
         )
         if research is not None:
             planning.add_why_us(plan, research.result_json["why_us_questions"])
+        # Keep only the hands-on rounds the plan really has (a job without a
+        # coding module, or a short interview, drops them).
+        user = billing.user_of(user_id)
+        if billing.paywalled(user):
+            for module in HANDS_ON:
+                had, has = reserved.get(module, 0), _hands_on_in(plan, module)
+                if has > had:
+                    billing.reserve(user, module, has - had)
+                elif has < had:
+                    billing.release(user_id, module, had - has)
+                reserved[module] = has
+                if not has:
+                    del reserved[module]
 
     mode = (
         body.format
@@ -288,6 +380,7 @@ def create():
             "jd_analysis_id": analysis.id,
             "focus": body.focus,
             **({"pressure_start": body.pressure_level} if body.pressure_level else {}),
+            **({"free_uses": dict(reserved)} if reserved else {}),
             **(
                 {"negotiation": body.negotiation.model_dump()}
                 if body.format == "negotiation"
@@ -308,7 +401,7 @@ def create():
     db.session.add(session)
     db.session.flush()
     planning.save_plan(session, plan, role_title=summary["role_title"])
-    return jsonify(session=session_dict(session, detail=True)), 201
+    return session
 
 
 class PracticeBody(BaseModel):
@@ -325,8 +418,11 @@ def practice_session():
         return jsonify(error=first_error(err)), 400
     user_id = current_user_id()
     limits.check_can_start(user_id, body.duration_min)
-    session = practice.build_session(user_id, body.duration_min)
+    with billing.using(user_id, "interview", minutes=body.duration_min) as taken:
+        session = practice.build_session(user_id, body.duration_min)
     if session is None:
+        if taken:
+            billing.release(user_id, "interview")
         return (
             jsonify(
                 error="Nothing to practice yet: questions you score under 4 show up here."
@@ -368,6 +464,8 @@ def delete_session(session_id: int):
     session = owned_session(session_id)
     if session is None:
         return jsonify(error="Interview not found"), 404
+    if session.status == "planned":
+        give_back_free_uses(session)
     db.session.delete(session)
     db.session.commit()
     return jsonify(ok=True)
@@ -496,6 +594,7 @@ def transcribe_answer(session_id: int):
         return jsonify(error="Interview not found"), 404
     if session.status == "completed":
         limits.check_can_retry(current_user_id())
+        billing.require(billing.user_of(current_user_id()), "retry")
     elif session.status != "active":
         return jsonify(error="This interview is not in progress"), 409
     elif is_paused(session):
@@ -608,6 +707,7 @@ def end(session_id: int):
     if session.status == "planned":
         session.status = "abandoned"
         db.session.commit()
+        give_back_free_uses(session)
     elif session.status == "active":
         interviewer.end(session)
     return jsonify(session=session_dict(session, detail=True))

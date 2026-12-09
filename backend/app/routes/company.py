@@ -15,7 +15,7 @@ def research():
     url = str(body.get("url") or "").strip()
     if not url:
         return jsonify(error="Enter the company's website"), 400
-    limits.check_budget()
+    limits.check_budget(current_user_id())
     try:
         row = company.research(
             current_user_id(), url, str(body.get("role") or "the role")[:120]

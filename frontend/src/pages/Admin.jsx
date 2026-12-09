@@ -44,6 +44,11 @@ export default function Admin() {
             {usd(usage.month_spend_usd)} <span className="text-base font-medium text-slate-500">of {usd(usage.budget_usd)}</span>
           </p>
           <p className="text-sm text-slate-600">{pct}% used · {usd(usage.budget_left_usd)} left</p>
+          {usage.premium_spend_usd > 0 && (
+            <p className="text-sm text-slate-600">
+              Premium and admin spend outside the budget: {usd(usage.premium_spend_usd)}
+            </p>
+          )}
         </div>
         <div>
           <p className="text-sm text-slate-500">New sessions</p>

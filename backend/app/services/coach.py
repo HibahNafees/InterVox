@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from ..extensions import db
 from ..models import Answer, Document, Question, Session
 from . import planning
+from . import billing
 from .llm import chat_json, render
 from .scoring import SYSTEM
 
@@ -44,24 +45,25 @@ def questions_to_ask(user_id: int, jd: Document) -> dict:
     extra = analysis.decoder_json or {}
     if extra.get("questions_to_ask"):
         return extra["questions_to_ask"]
-    out = chat_json(
-        user_id,
-        render(
-            "questions_to_ask",
-            analysis=planning.analysis_summary(analysis),
-            jd=jd.raw_text[:MAX_JD_CHARS],
-        ),
-        SuggestionsOut,
-        SYSTEM,
-        max_tokens=1000,
-        temperature=0.5,
-    )
-    result = {
-        "questions": [q.model_dump() for q in out.questions][:8],
-        "avoid": [a.strip() for a in out.avoid if a.strip()][:3],
-    }
-    analysis.decoder_json = {**extra, "questions_to_ask": result}
-    db.session.commit()
+    with billing.using(user_id, "questions_to_ask"):
+        out = chat_json(
+            user_id,
+            render(
+                "questions_to_ask",
+                analysis=planning.analysis_summary(analysis),
+                jd=jd.raw_text[:MAX_JD_CHARS],
+            ),
+            SuggestionsOut,
+            SYSTEM,
+            max_tokens=1000,
+            temperature=0.5,
+        )
+        result = {
+            "questions": [q.model_dump() for q in out.questions][:8],
+            "avoid": [a.strip() for a in out.avoid if a.strip()][:3],
+        }
+        analysis.decoder_json = {**extra, "questions_to_ask": result}
+        db.session.commit()
     return result
 
 

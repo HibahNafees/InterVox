@@ -4,7 +4,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from ..extensions import db
 from ..models import Debrief, Session
-from ..services import debriefs, limits, reports
+from ..services import billing, debriefs, limits, reports
 from ..services.fire import FireError
 from ..services.transcription import TranscriptionError, transcribe
 from .common import current_user_id, first_error
@@ -55,16 +55,17 @@ def create():
     if (body.resume_id and resume is None) or (body.jd_id and jd is None):
         return jsonify(error="Document not found"), 404
     limits.check_can_plan(user_id)
-    limits.check_budget()
-    debrief = debriefs.create(
-        user_id,
-        body.role.strip(),
-        (body.company or "").strip() or None,
-        (body.round or "").strip() or None,
-        [i.model_dump() for i in body.items],
-        resume,
-        jd,
-    )
+    limits.check_budget(user_id)
+    with billing.using(user_id, "debrief"):
+        debrief = debriefs.create(
+            user_id,
+            body.role.strip(),
+            (body.company or "").strip() or None,
+            (body.round or "").strip() or None,
+            [i.model_dump() for i in body.items],
+            resume,
+            jd,
+        )
     reports.request_report(db.session.get(Session, debrief.session_id))
     return jsonify(debrief=debriefs.debrief_dict(debrief)), 201
 
@@ -86,7 +87,10 @@ def transcribe_recall():
             ),
             413,
         )
-    limits.check_budget()
+    user_id = current_user_id()
+    limits.check_budget(user_id)
+    # Recalling answers is only useful while a debrief is still free (or Premium).
+    billing.require(billing.user_of(user_id), "debrief")
     try:
         text = transcribe(current_user_id(), audio, clip.mimetype)
     except TranscriptionError as err:
@@ -115,7 +119,7 @@ def predict(debrief_id: int):
     session = db.session.get(Session, d.session_id)
     items = reports.threads(session)
     done = reports.evaluations_for([t.main_answer.id for t in items])
-    limits.check_budget()
+    limits.check_budget(current_user_id())
     try:
         debriefs.predict(current_user_id(), d, items, done)
     except FireError as err:
@@ -140,9 +144,10 @@ def practice(debrief_id: int):
         return jsonify(error=first_error(err)), 400
     user_id = current_user_id()
     limits.check_can_start(user_id, body.duration_min)
-    session = debriefs.practice_next_round(user_id, d, body.duration_min)
-    if session is None:
+    if not (d.analysis_json or {}).get("next_round"):
         return jsonify(error="The next-round questions aren't ready yet"), 409
+    with billing.using(user_id, "interview", minutes=body.duration_min):
+        session = debriefs.practice_next_round(user_id, d, body.duration_min)
     from .sessions import session_dict
 
     return jsonify(session=session_dict(session, detail=True)), 201

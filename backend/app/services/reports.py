@@ -156,7 +156,7 @@ def request_report(session: Session) -> Report:
         fresh = report.started_at and utcnow() - report.started_at < STALE_AFTER
         if report.status == "generating" and fresh:
             return report
-    check_budget()
+    check_budget(session.user_id)
     if report is None:
         report = Report(session_id=session.id)
         db.session.add(report)

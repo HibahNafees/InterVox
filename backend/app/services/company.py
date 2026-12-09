@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from ..extensions import db
 from ..models import CompanyResearch
+from . import billing
 from .llm import chat_json, render
 from .scoring import SYSTEM
 
@@ -158,37 +159,40 @@ def research(user_id: int, url: str, role: str) -> CompanyResearch:
     cached = db.session.scalar(db.select(CompanyResearch).filter_by(url_key=key))
     if cached is not None:
         return cached
-    page = _page_text(url)
-    if len(page) < 100:
-        raise ResearchError(
-            "That page has too little text to learn from; try its About page"
+    with billing.using(user_id, "company_research"):
+        page = _page_text(url)
+        if len(page) < 100:
+            raise ResearchError(
+                "That page has too little text to learn from; try its About page"
+            )
+        out = chat_json(
+            user_id,
+            render("company_research", role=role, url=url, page=page),
+            ResearchOut,
+            SYSTEM,
+            max_tokens=800,
+            temperature=0.3,
         )
-    out = chat_json(
-        user_id,
-        render("company_research", role=role, url=url, page=page),
-        ResearchOut,
-        SYSTEM,
-        max_tokens=800,
-        temperature=0.3,
-    )
-    if not out.company or not out.why_us_questions:
-        raise ResearchError(
-            "That page doesn't say enough about the company; try its About page"
+        if not out.company or not out.why_us_questions:
+            raise ResearchError(
+                "That page doesn't say enough about the company; try its About page"
+            )
+        row = CompanyResearch(
+            url_key=key,
+            url=url[:500],
+            result_json={
+                "company": out.company.strip(),
+                "summary": out.summary.strip(),
+                "talking_points": [t.strip() for t in out.talking_points if t.strip()][
+                    :5
+                ],
+                "why_us_questions": [
+                    q.strip() for q in out.why_us_questions if q.strip()
+                ][:3],
+            },
         )
-    row = CompanyResearch(
-        url_key=key,
-        url=url[:500],
-        result_json={
-            "company": out.company.strip(),
-            "summary": out.summary.strip(),
-            "talking_points": [t.strip() for t in out.talking_points if t.strip()][:5],
-            "why_us_questions": [q.strip() for q in out.why_us_questions if q.strip()][
-                :3
-            ],
-        },
-    )
-    db.session.add(row)
-    db.session.commit()
+        db.session.add(row)
+        db.session.commit()
     return row
 
 

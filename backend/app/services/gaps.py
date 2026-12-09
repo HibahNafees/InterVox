@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 
 from ..extensions import db
 from ..models import Document, GapAnalysis
+from . import billing
 from .llm import chat_json, render
 from .scoring import SYSTEM
 
@@ -56,31 +57,32 @@ def analyze(user_id: int, resume: Document, jd: Document) -> dict:
     )
     if cached is not None:
         return cached.result_json
-    out = chat_json(
-        user_id,
-        render(
-            "gap_analysis",
-            jd=jd.raw_text[:MAX_CHARS],
-            resume=resume.raw_text[:MAX_CHARS],
-        ),
-        GapsOut,
-        SYSTEM,
-        max_tokens=1500,
-        temperature=0,
-    )
-    resume_norm = _norm(resume.raw_text)
-    reqs = [_verified(r, resume_norm) for r in out.requirements][:10]
-    order = {"missing": 0, "partial": 1, "covered": 2}
-    reqs.sort(key=lambda r: order[r["status"]])
-    result = {
-        "summary": out.summary.strip(),
-        "requirements": reqs,
-        "counts": {k: sum(1 for r in reqs if r["status"] == k) for k in order},
-    }
-    db.session.add(
-        GapAnalysis(
-            user_id=user_id, resume_id=resume.id, jd_id=jd.id, result_json=result
+    with billing.using(user_id, "gap_analysis"):
+        out = chat_json(
+            user_id,
+            render(
+                "gap_analysis",
+                jd=jd.raw_text[:MAX_CHARS],
+                resume=resume.raw_text[:MAX_CHARS],
+            ),
+            GapsOut,
+            SYSTEM,
+            max_tokens=1500,
+            temperature=0,
         )
-    )
-    db.session.commit()
+        resume_norm = _norm(resume.raw_text)
+        reqs = [_verified(r, resume_norm) for r in out.requirements][:10]
+        order = {"missing": 0, "partial": 1, "covered": 2}
+        reqs.sort(key=lambda r: order[r["status"]])
+        result = {
+            "summary": out.summary.strip(),
+            "requirements": reqs,
+            "counts": {k: sum(1 for r in reqs if r["status"] == k) for k in order},
+        }
+        db.session.add(
+            GapAnalysis(
+                user_id=user_id, resume_id=resume.id, jd_id=jd.id, result_json=result
+            )
+        )
+        db.session.commit()
     return result

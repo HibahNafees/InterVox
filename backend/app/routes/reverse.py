@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ..extensions import db
 from ..models import Session
-from ..services import limits, reverse
+from ..services import billing, limits, reverse
 from ..services.fire import FireError
 from .common import current_user_id, first_error
 from .documents import owned_document
@@ -56,7 +56,8 @@ def start():
         return jsonify(error="Job description not found"), 404
     user_id = current_user_id()
     limits.check_can_start(user_id, body.duration_min)
-    session = reverse.start(user_id, jd, body.profile, body.duration_min)
+    with billing.using(user_id, "reverse", minutes=body.duration_min):
+        session = reverse.start(user_id, jd, body.profile, body.duration_min)
     limits.record_session_start(user_id, body.duration_min)
     return jsonify(reverse=reverse.view(session)), 201
 

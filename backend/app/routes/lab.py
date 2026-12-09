@@ -2,7 +2,7 @@ from flask import Blueprint, current_app, jsonify, request
 from flask_jwt_extended import get_jwt_identity, jwt_required, verify_jwt_in_request
 from pydantic import BaseModel, Field, ValidationError
 
-from ..services import lab
+from ..services import billing, lab
 from .common import current_user_id, first_error
 from .documents import owned_document
 
@@ -34,6 +34,11 @@ def _parse(model: type[BaseModel]):
         return None, (jsonify(error=first_error(err)), 400)
 
 
+def _premium_only() -> None:
+    """Chat Lab has no free uses: 402 for free accounts once payments apply."""
+    billing.reserve(billing.user_of(current_user_id()), "lab")
+
+
 def _with_usage(user_id: int, **body):
     return jsonify(**body, usage=lab.usage(user_id))
 
@@ -58,6 +63,7 @@ def chat():
     body, error = _parse(ChatIn)
     if error:
         return error
+    _premium_only()
     texts = {}
     for key, kind in (("resume_id", "resume"), ("jd_id", "job_description")):
         doc_id = getattr(body, key)
@@ -86,6 +92,7 @@ def debate():
     body, error = _parse(DebateIn)
     if error:
         return error
+    _premium_only()
     user_id = current_user_id()
     result = lab.debate(
         user_id, body.question.strip(), body.answer.strip(), body.settings
@@ -99,6 +106,7 @@ def compare():
     body, error = _parse(CompareIn)
     if error:
         return error
+    _premium_only()
     user_id = current_user_id()
     answers = lab.compare(user_id, body.prompt.strip(), body.sides)
     return _with_usage(user_id, answers=answers)

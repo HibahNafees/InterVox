@@ -12,6 +12,8 @@ so existing accounts start with their full allowance. A use is reserved with one
 any Fire call, so two tabs can't both take the last one; a failed call gives it back.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 
 from flask import current_app
@@ -225,6 +227,23 @@ def release(user_id: int, feature: str, n: int = 1) -> None:
         .execution_options(synchronize_session=False)
     )
     db.session.commit()
+
+
+@contextmanager
+def using(
+    user_id: int | None, feature: str, n: int = 1, minutes: int | None = None
+) -> Iterator[bool]:
+    """Reserve n free uses for the work in the block; give them back if it fails.
+
+    Yields whether uses were taken (False for Premium, exempt, payments off)."""
+    taken = reserve(user_of(user_id), feature, n, minutes)
+    try:
+        yield taken
+    except BaseException:
+        if taken:
+            db.session.rollback()
+            release(user_id, feature, n)
+        raise
 
 
 def require(user: User | None, feature: str, offset: int = 0) -> None:

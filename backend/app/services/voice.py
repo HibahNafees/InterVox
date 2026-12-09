@@ -74,7 +74,7 @@ def synthesize(
     if not segments or (provider() != "fire" and not fire_fallback()):
         return None, False
     try:
-        check_budget()
+        check_budget(user_id)
     except LimitReached:
         return None, False
     if not reserve_voice_reply(user_id):

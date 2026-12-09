@@ -126,7 +126,7 @@ def analyze(doc_id: int):
     jd = owned_document(doc_id, "job_description")
     if jd is None:
         return jsonify(error="Job description not found"), 404
-    limits.check_budget()
+    limits.check_budget(current_user_id())
     analysis = planning.analyze_jd(current_user_id(), jd)
     return jsonify(
         analysis=planning.analysis_summary(analysis),
@@ -150,7 +150,7 @@ def gaps(doc_id: int):
     resume = owned_document(int(resume_id), "resume") if resume_id else None
     if jd is None or resume is None:
         return jsonify(error="Choose your résumé and a job description first"), 404
-    limits.check_budget()
+    limits.check_budget(current_user_id())
     return jsonify(gaps=gap_service.analyze(current_user_id(), resume, jd))
 
 
@@ -161,7 +161,7 @@ def questions_to_ask(doc_id: int):
     jd = owned_document(doc_id, "job_description")
     if jd is None:
         return jsonify(error="Job description not found"), 404
-    limits.check_budget()
+    limits.check_budget(current_user_id())
     return jsonify(coach=coach.questions_to_ask(current_user_id(), jd))
 
 

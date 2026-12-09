@@ -18,6 +18,7 @@ from ..models import (
     User,
 )
 from . import reports, stories
+from . import billing
 from .llm import chat_json, render
 from .scoring import SYSTEM
 
@@ -142,22 +143,23 @@ def thank_you(user_id: int, session: Session, report: Report) -> dict:
         if q["evaluation"]
         for s in (q["evaluation"].get("strengths") or [])[:1]
     ][:2]
-    out = chat_json(
-        user_id,
-        render(
-            "thank_you",
-            name=(user.name if user else "").split(" ")[0] or "[Your name]",
-            role=plan.get("role_title") or "the role",
-            company=_company(session) or "unknown",
-            topics=topics,
-            highlights=highlights,
-        ),
-        EmailOut,
-        SYSTEM,
-        max_tokens=600,
-        temperature=0.5,
-    )
-    email = {"subject": out.subject.strip(), "body": out.body.strip()}
-    session.plan_json = {**plan, "thank_you": email}
-    db.session.commit()
+    with billing.using(user_id, "thank_you"):
+        out = chat_json(
+            user_id,
+            render(
+                "thank_you",
+                name=(user.name if user else "").split(" ")[0] or "[Your name]",
+                role=plan.get("role_title") or "the role",
+                company=_company(session) or "unknown",
+                topics=topics,
+                highlights=highlights,
+            ),
+            EmailOut,
+            SYSTEM,
+            max_tokens=600,
+            temperature=0.5,
+        )
+        email = {"subject": out.subject.strip(), "body": out.body.strip()}
+        session.plan_json = {**plan, "thank_you": email}
+        db.session.commit()
     return email

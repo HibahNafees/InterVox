@@ -4,7 +4,15 @@ from pydantic import ValidationError
 
 from ..extensions import db
 from ..models import Answer, Question, Session
-from ..services import access, afterwards, limits, privacy, reports, scoring
+from ..services import (
+    access,
+    afterwards,
+    billing,
+    limits,
+    privacy,
+    reports,
+    scoring,
+)
 from .common import current_user_id, first_error
 from .sessions import TurnBody, owned_session
 
@@ -104,15 +112,16 @@ def retry(session_id: int, question_id: int):
 
     user_id = current_user_id()
     limits.check_can_retry(user_id)
-    answer = reports.retry(
-        user_id,
-        session,
-        question,
-        body.text,
-        body.duration_ms,
-        body.input_mode,
-        body.work.model_dump() if body.work else None,
-    )
+    with billing.using(user_id, "retry"):
+        answer = reports.retry(
+            user_id,
+            session,
+            question,
+            body.text,
+            body.duration_ms,
+            body.input_mode,
+            body.work.model_dump() if body.work else None,
+        )
     evals = reports.evaluations_for([first.id, answer.id])
     before = evals.get(first.id)
     return (
@@ -140,6 +149,11 @@ def cheat_sheet(session_id: int):
     report = reports.get_report(session)
     if report is None or report.status != "ready":
         return jsonify(error="The report isn't ready yet"), 409
+    if not (session.plan_json or {}).get("cheat_sheet_used"):
+        # No Fire call, but it's a free-allowance extra: counted the first time.
+        if billing.reserve(billing.user_of(session.user_id), "cheat_sheet"):
+            session.plan_json = {**(session.plan_json or {}), "cheat_sheet_used": True}
+            db.session.commit()
     return jsonify(sheet=afterwards.cheat_sheet(session, report))
 
 
@@ -153,5 +167,5 @@ def thank_you(session_id: int):
     report = reports.get_report(session)
     if report is None or report.status != "ready":
         return jsonify(error="The report isn't ready yet"), 409
-    limits.check_budget()
+    limits.check_budget(current_user_id())
     return jsonify(email=afterwards.thank_you(current_user_id(), session, report))

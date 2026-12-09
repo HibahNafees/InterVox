@@ -16,6 +16,7 @@ from ..extensions import db
 from ..models import JdDecode, SavedDecode
 from ..models.base import utcnow
 from . import limits
+from . import billing
 from .llm import chat_json, render
 
 MAX_JD_CHARS = 8000
@@ -161,23 +162,24 @@ def decode(jd: str, user_id: int | None, ip: str | None) -> JdDecode:
         return cached  # same posting decoded before: no Fire call, no cap used
     visitor = ip_hash(ip)
     limits.check_can_decode(user_id, visitor)
-    out = chat_json(
-        user_id,
-        render("jd_decode", jd=jd, signals=signals(jd)),
-        DecodeOut,
-        max_tokens=1800,
-        temperature=0.3,
-    )
-    row = JdDecode(
-        text_hash=key,
-        share_token=secrets.token_urlsafe(16)[:22],
-        result_json=_clean(out, jd),
-        user_id=user_id,
-        ip_hash=None if user_id else visitor,
-    )
-    db.session.add(row)
-    limits.record_decode(user_id)
-    db.session.commit()
+    with billing.using(user_id, "decoder"):
+        out = chat_json(
+            user_id,
+            render("jd_decode", jd=jd, signals=signals(jd)),
+            DecodeOut,
+            max_tokens=1800,
+            temperature=0.3,
+        )
+        row = JdDecode(
+            text_hash=key,
+            share_token=secrets.token_urlsafe(16)[:22],
+            result_json=_clean(out, jd),
+            user_id=user_id,
+            ip_hash=None if user_id else visitor,
+        )
+        db.session.add(row)
+        limits.record_decode(user_id)
+        db.session.commit()
     return row
 
 
