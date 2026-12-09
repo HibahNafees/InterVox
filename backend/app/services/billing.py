@@ -6,31 +6,19 @@ PAYMENTS decides who the paywall applies to:
   on    every account
 Admins (ADMIN_EMAILS) and demo accounts never pay and never see a paywall.
 
-Everyone else gets FREE[feature] lifetime uses per feature, counted from their past
-usage too, then needs Premium. A use is reserved with one conditional UPDATE before
+Everyone else gets FREE[feature] lifetime uses per feature, then needs Premium.
+Uses count from when allowances started: usage before T-204 shipped never counts,
+so existing accounts start with their full allowance. A use is reserved with one conditional UPDATE before
 any Fire call, so two tabs can't both take the last one; a failed call gives it back.
 """
 
 from datetime import datetime, timedelta
 
 from flask import current_app
-from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from ..extensions import db
-from ..models import (
-    Answer,
-    BillingAccount,
-    Debrief,
-    Document,
-    FreeUse,
-    GapAnalysis,
-    JdAnalysis,
-    JdDecode,
-    Question,
-    Session,
-    User,
-)
+from ..models import BillingAccount, FreeUse, User
 from ..models.base import utcnow
 
 MODES = ("off", "test", "on")
@@ -160,103 +148,15 @@ def budget_exempt(user: User | None) -> bool:
     return exempt(user) or (applies(user) and is_premium(user))
 
 
-# --- past usage ----------------------------------------------------------------
-
-
-def _sessions(user_id: int) -> list[Session]:
-    return db.session.scalars(db.select(Session).filter_by(user_id=user_id)).all()
-
-
-def _hands_on_rounds(user_id: int, module: str) -> int:
-    """Main questions answered in the user's coding (or system design) sections."""
-    count = 0
-    for s in _sessions(user_id):
-        names = {
-            sec.get("name")
-            for sec in (s.plan_json or {}).get("sections", [])
-            if sec.get("module") == module
-        }
-        if not names:
-            continue
-        count += db.session.scalar(
-            db.select(func.count(func.distinct(Question.id)))
-            .join(Answer, Answer.question_id == Question.id)
-            .where(
-                Question.session_id == s.id,
-                Question.section.in_(names),
-                Question.follow_up_of_id.is_(None),
-            )
-        )
-    return count
-
-
-def history(user_id: int, feature: str) -> int:
-    """Uses of a feature before free allowances were counted (seeds free_uses)."""
-    if feature in ("interview", "reverse", "pressure", "panel", "negotiation"):
-        n = 0
-        for s in _sessions(user_id):
-            if s.started_at is None and s.mode != "reverse":
-                continue
-            pressured = s.mode == "pressure" or bool(
-                (s.plan_json or {}).get("pressure_start")
-            )
-            if feature == "interview" and s.mode == "standard":
-                n += 1
-            elif feature == "pressure" and pressured:
-                n += 1
-            elif feature == s.mode and feature != "pressure":
-                n += 1
-        return n
-    if feature == "debrief":
-        return db.session.scalar(
-            db.select(func.count(Debrief.id)).filter_by(user_id=user_id)
-        )
-    if feature == "decoder":
-        return db.session.scalar(
-            db.select(func.count(JdDecode.id)).filter_by(user_id=user_id)
-        )
-    if feature == "retry":
-        return db.session.scalar(
-            db.select(func.count(Answer.id))
-            .join(Question, Question.id == Answer.question_id)
-            .join(Session, Session.id == Question.session_id)
-            .where(Session.user_id == user_id, Answer.attempt_no > 1)
-        )
-    if feature == "gap_analysis":
-        return db.session.scalar(
-            db.select(func.count(GapAnalysis.id)).filter_by(user_id=user_id)
-        )
-    if feature == "thank_you":
-        return sum(
-            1 for s in _sessions(user_id) if (s.plan_json or {}).get("thank_you")
-        )
-    if feature == "cheat_sheet":
-        return sum(
-            1 for s in _sessions(user_id) if (s.plan_json or {}).get("cheat_sheet_used")
-        )
-    if feature == "questions_to_ask":
-        rows = db.session.scalars(
-            db.select(JdAnalysis.decoder_json)
-            .join(Document, Document.id == JdAnalysis.document_id)
-            .where(Document.user_id == user_id)
-        ).all()
-        return sum(1 for r in rows if (r or {}).get("questions_to_ask"))
-    if feature in ("coding", "system_design"):
-        return _hands_on_rounds(user_id, feature)
-    # company_research is cached per site with no owner; lab was never free.
-    return 0
-
-
 # --- reserving free uses ---------------------------------------------------------
 
 
 def _ensure_row(user_id: int, feature: str) -> None:
     if db.session.get(FreeUse, (user_id, feature)) is not None:
         return
-    seed = history(user_id, feature)
     try:
         with db.session.begin_nested():
-            db.session.add(FreeUse(user_id=user_id, feature=feature, used=seed))
+            db.session.add(FreeUse(user_id=user_id, feature=feature, used=0))
     except IntegrityError:
         pass  # another request made it first
     db.session.commit()
@@ -264,7 +164,7 @@ def _ensure_row(user_id: int, feature: str) -> None:
 
 def used(user_id: int, feature: str) -> int:
     row = db.session.get(FreeUse, (user_id, feature))
-    return row.used if row is not None else history(user_id, feature)
+    return row.used if row is not None else 0
 
 
 def check_minutes(user: User | None, feature: str, minutes: int | None) -> None:

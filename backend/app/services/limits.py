@@ -34,6 +34,7 @@ def _row(user_id: int) -> UsageLimit:
             lab_calls=0,
             voice_replies=0,
             fire_spend_usd=0,
+            exempt_spend_usd=0,
         )
         db.session.add(row)
     return row
@@ -49,9 +50,18 @@ def record_fire_call(user_id: int | None, price_usd: float) -> None:
             db.session.add(row)
     else:
         row = _row(user_id)
+        if _budget_exempt(user_id):
+            row.exempt_spend_usd = float(row.exempt_spend_usd or 0) + price_usd
     row.llm_calls += 1
     row.fire_spend_usd = float(row.fire_spend_usd or 0) + price_usd
     db.session.commit()
+
+
+def _budget_exempt(user_id: int | None) -> bool:
+    """Premium users and admins aren't limited by the monthly budget (T-204)."""
+    from .billing import budget_exempt, user_of
+
+    return budget_exempt(user_of(user_id))
 
 
 def month_spend_usd() -> float:
@@ -70,9 +80,31 @@ def month_spend_usd() -> float:
     return float(total or 0) + float(anon or 0)
 
 
-def check_budget() -> None:
-    """New Fire work pauses once the monthly budget is used up."""
-    if month_spend_usd() >= current_app.config["FIRE_MONTHLY_BUDGET_USD"]:
+def month_exempt_spend_usd() -> float:
+    """This month's spend by Premium users and admins (outside the budget)."""
+    start = today().replace(day=1)
+    return float(
+        db.session.scalar(
+            db.select(func.coalesce(func.sum(UsageLimit.exempt_spend_usd), 0)).where(
+                UsageLimit.date >= start
+            )
+        )
+        or 0
+    )
+
+
+def budget_spend_usd() -> float:
+    """What counts toward FIRE_MONTHLY_BUDGET_USD: free users and signed-out
+    visitors. With PAYMENTS=off nothing is exempt, so it's the whole spend."""
+    return month_spend_usd() - month_exempt_spend_usd()
+
+
+def check_budget(user_id: int | None = None) -> None:
+    """New Fire work pauses once the monthly budget is used up, except for
+    Premium users and admins while payments are on (T-204)."""
+    if _budget_exempt(user_id):
+        return
+    if budget_spend_usd() >= current_app.config["FIRE_MONTHLY_BUDGET_USD"]:
         raise LimitReached(
             "This month's AI budget is used up, so new interviews are paused "
             "until next month."
@@ -81,7 +113,7 @@ def check_budget() -> None:
 
 def check_can_start(user_id: int, duration_min: int) -> None:
     """Daily caps for a new session (checked before it starts)."""
-    check_budget()
+    check_budget(user_id)
     cfg = current_app.config
     row = db.session.get(UsageLimit, (user_id, today()))
     used = row.minutes_used if row else 0
@@ -130,7 +162,7 @@ def record_session_start(user_id: int, duration_min: int) -> None:
 
 def check_can_retry(user_id: int) -> None:
     """Each "Try again" costs a scoring call (and a transcription if spoken)."""
-    check_budget()
+    check_budget(user_id)
     start = datetime.combine(today(), datetime.min.time())
     made = db.session.scalar(
         db.select(func.count(Answer.id))
@@ -149,7 +181,7 @@ def check_can_retry(user_id: int) -> None:
 
 def check_can_decode(user_id: int | None, ip_hash: str | None) -> None:
     """Decoder caps: per user per day, or per visitor and overall when signed out."""
-    check_budget()
+    check_budget(user_id)
     cfg = current_app.config
     if user_id is not None:
         if _row(user_id).decoder_runs >= cfg["DAILY_DECODER_RUNS"]:
@@ -196,7 +228,7 @@ def reserve_lab_calls(user_id: int, calls: int) -> None:
 
     One conditional UPDATE, so two tabs can't both squeeze past the cap; a request
     that would go over is refused whole, never half-answered."""
-    check_budget()
+    check_budget(user_id)
     cap = current_app.config["LAB_DAILY_CALLS"]
     _row(user_id)
     db.session.commit()

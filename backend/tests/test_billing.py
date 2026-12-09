@@ -223,17 +223,20 @@ def test_pass_reminder_three_days_before_the_end(on):
     assert s["pass_ends_soon"] is True and s["plan"] == "pass"
 
 
-def test_past_usage_counts_toward_the_allowance(on):
+def test_past_usage_does_not_count_toward_the_allowance(on):
+    """Existing accounts start with their full allowance: usage from before
+    free allowances shipped is never counted."""
     user = make_user()
     s = Session(
         user_id=user.id,
-        mode="standard",
+        mode="panel",
         duration_min=10,
         status="completed",
         started_at=utcnow(),
         plan_json={
             "sections": [{"name": "Code", "module": "coding"}],
             "thank_you": {"subject": "Thanks"},
+            "pressure_start": 3,
         },
     )
     db.session.add(s)
@@ -245,34 +248,13 @@ def test_past_usage_counts_toward_the_allowance(on):
         db.session.add(Answer(question_id=q.id, transcript="ok", attempt_no=attempt))
     db.session.commit()
 
-    assert billing.history(user.id, "interview") == 1
-    assert billing.history(user.id, "coding") == 1
-    assert billing.history(user.id, "retry") == 1
-    assert billing.history(user.id, "thank_you") == 1
-    for feature in ("interview", "coding", "thank_you"):
-        with pytest.raises(PaymentRequired):
-            billing.reserve(user, feature)
-    assert billing.reserve(user, "retry", n=2)
     left = billing.allowances(user)
-    assert left["retry"]["left"] == 0 and left["decoder"]["left"] == 3
-
-
-def test_panel_with_pressure_counts_as_both(on):
-    user = make_user()
-    db.session.add(
-        Session(
-            user_id=user.id,
-            mode="panel",
-            duration_min=10,
-            status="completed",
-            started_at=utcnow(),
-            plan_json={"pressure_start": 3},
-        )
-    )
-    db.session.commit()
-    assert billing.history(user.id, "panel") == 1
-    assert billing.history(user.id, "pressure") == 1
-    assert billing.history(user.id, "interview") == 0
+    assert all(a["used"] == 0 for a in left.values())
+    for feature in ("interview", "panel", "pressure", "coding", "thank_you"):
+        assert billing.reserve(user, feature)
+    assert billing.reserve(user, "retry", n=3)
+    with pytest.raises(PaymentRequired):
+        billing.reserve(user, "interview")
 
 
 def test_budget_exemption(app):
