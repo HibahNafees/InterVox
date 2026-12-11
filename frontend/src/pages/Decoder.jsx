@@ -5,6 +5,7 @@ import { useDialogs } from '../components/ConfirmDialog'
 import PublicShell from '../components/PublicShell'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import FreeUses from '../components/FreeUses'
 
 function Quote({ children }) {
   return <q className="rounded bg-accent-100 px-1 text-sm text-accent-700 italic">{children}</q>
@@ -299,6 +300,7 @@ export default function Decoder({ standalone = false }) {
         <div>
           <p className="eyebrow">Job description decoder</p>
           <h1 className="mt-1 text-3xl font-extrabold sm:text-4xl">Read between the lines</h1>
+          <FreeUses feature="decoder" className="mt-2" />
           <p className="mt-2 max-w-2xl text-slate-600">
             Paste a job posting to see what it likely means: team size, pace, real priorities,
             red and green flags, and the questions you'll probably be asked.

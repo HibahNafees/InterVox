@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { isDraft, saveDraft } from '../lib/documents'
 import { canRecord, MAX_ANSWER_MS } from '../lib/recording'
+import FreeUses from '../components/FreeUses'
 
 const EXT = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a' }
 const BLANK = { question: '', answer: '', input_mode: 'text', duration_ms: null }
@@ -168,6 +169,7 @@ export default function Debrief() {
         <div>
           <p className="eyebrow">Post-interview debrief</p>
           <h1 className="mt-1 text-3xl font-extrabold">How did the real one go?</h1>
+          <FreeUses feature="debrief" className="mt-2" />
           <p className="mt-2 max-w-2xl text-slate-600">
             Recall the questions and your answers. You'll get scores, stronger versions, and the questions the next
             round will likely ask, ready to practice.

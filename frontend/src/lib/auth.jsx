@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import SignInDialog from '../components/SignInDialog'
-import { api, getAdminToken, getToken, setAdminToken, setToken } from './api'
+import { MAYBE_USED_EVENT, api, getAdminToken, getToken, setAdminToken, setToken } from './api'
 
 const AuthContext = createContext(null)
 
@@ -29,6 +29,32 @@ export function AuthProvider({ children }) {
       })
       .finally(() => setLoading(false))
   }, [])
+
+  // Billing (T-204): only accounts payments apply to have user.billing; after
+  // their actions the free-use counts are read again (one request, debounced).
+  const refreshBilling = useCallback(async () => {
+    try {
+      const { billing } = await api('/billing/me')
+      setUser((u) => (u ? { ...u, billing } : u))
+    } catch {
+      // Billing isn't shown for this account (404) or the server is busy.
+    }
+  }, [])
+
+  const hasBilling = Boolean(user?.billing)
+  useEffect(() => {
+    if (!hasBilling) return undefined
+    let timer
+    const onUse = () => {
+      clearTimeout(timer)
+      timer = setTimeout(refreshBilling, 400)
+    }
+    window.addEventListener(MAYBE_USED_EVENT, onUse)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener(MAYBE_USED_EVENT, onUse)
+    }
+  }, [hasBilling, refreshBilling])
 
   // Admin only (T-166): open a demo account in this tab, keeping the admin's
   // own token aside for Back to admin.
@@ -115,7 +141,19 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, signup, googleLogin, logout, notice, viewAsDemo, backToAdmin, requireAuth }}
+      value={{
+        user,
+        loading,
+        login,
+        signup,
+        googleLogin,
+        logout,
+        notice,
+        viewAsDemo,
+        backToAdmin,
+        requireAuth,
+        refreshBilling,
+      }}
     >
       {children}
       {gate && <SignInDialog reason={gate.reason} login={login} signup={signup} onCancel={() => closeGate(false)} />}

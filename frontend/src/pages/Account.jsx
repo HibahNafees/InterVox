@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AccountBilling } from '../components/BillingCards'
 import { useDialogs } from '../components/ConfirmDialog'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
@@ -67,6 +68,8 @@ export default function Account() {
         <p className="mt-1 text-slate-600">{user?.email}</p>
       </header>
 
+      <AccountBilling />
+
       <div className="card space-y-3 p-6 text-sm text-slate-700">
         <h2 className="text-lg font-bold text-slate-900">Your data</h2>
         <ul className="list-disc space-y-1 pl-5">
@@ -88,6 +91,8 @@ export default function Account() {
           <p className="mt-1 text-sm text-slate-600">
             Deletes your account and everything in it: documents, interviews, transcripts,
             reports, stories, debriefs and saved decodes. This can't be undone.
+            {user?.billing?.has_customer &&
+              ' Any Premium subscription is cancelled at once and won’t be charged again.'}
           </p>
         </div>
         <label className="block text-sm">

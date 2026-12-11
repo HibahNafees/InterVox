@@ -11,6 +11,7 @@ import { useAuth } from '../lib/auth'
 import { hasOrgs } from '../lib/orgs'
 import { canRecord, MAX_ANSWER_MS } from '../lib/recording'
 import { describeScene } from '../lib/whiteboard'
+import FreeUses from '../components/FreeUses'
 
 // Try again on a coding or design question brings back the editor or whiteboard.
 const CodePad = lazy(() => import('../components/CodePad'))
@@ -597,6 +598,8 @@ function ThankYou({ sessionId }) {
           {busy ? 'Drafting…' : 'Thank-you email'}
         </button>
         <span className="text-xs text-slate-500">A short draft to send after a real interview.</span>
+        <FreeUses feature="thank_you" />
+        <FreeUses feature="retry" />
         {error && (
           <p role="alert" className="basis-full text-sm text-red-600">
             {error}
@@ -1187,7 +1190,7 @@ export function ReportView({ report, id, onAttempt, build, busy, error, shared =
             </p>
           )}
         </div>
-        <div className="flex gap-3 text-sm print:hidden">
+        <div className="flex flex-wrap items-center gap-3 text-sm print:hidden">
           {!shared && (
             <Link to={`/interview/${id}`} className="btn-secondary">
               Transcript
@@ -1198,6 +1201,7 @@ export function ReportView({ report, id, onAttempt, build, busy, error, shared =
               <span aria-hidden="true">📄</span>Cheat sheet
             </Link>
           )}
+          {report.status === 'ready' && !shared && <FreeUses feature="cheat_sheet" />}
           <button type="button" onClick={() => window.print()} className="btn-secondary">
             Print / save as PDF
           </button>

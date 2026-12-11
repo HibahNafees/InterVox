@@ -2,8 +2,10 @@ import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { DialogProvider } from './components/ConfirmDialog'
 import Layout from './components/Layout'
 import ProtectedRoute from './components/ProtectedRoute'
+import UpgradeDialog from './components/UpgradeDialog'
 import Account from './pages/Account'
 import Admin from './pages/Admin'
+import BillingSuccess from './pages/BillingSuccess'
 import CheatSheet from './pages/CheatSheet'
 import Coach from './pages/Coach'
 import CoachCandidate from './pages/CoachCandidate'
@@ -15,6 +17,7 @@ import Demo from './pages/Demo'
 import Interview from './pages/Interview'
 import Join from './pages/Join'
 import Lab from './pages/Lab'
+import Pricing from './pages/Pricing'
 import Login from './pages/Login'
 import OrgSettings from './pages/OrgSettings'
 import Report, { SharedReport } from './pages/Report'
@@ -26,6 +29,7 @@ import Stories from './pages/Stories'
 export default function App() {
   return (
     <DialogProvider>
+      <UpgradeDialog />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
@@ -44,6 +48,7 @@ export default function App() {
           <Route path="decoder/:token" element={<Decoder />} />
           <Route path="debrief" element={<Debrief />} />
           <Route path="lab" element={<Lab />} />
+          <Route path="pricing" element={<Pricing />} />
           <Route path="reverse" element={<ReverseSetup />} />
           <Route
             element={
@@ -53,6 +58,7 @@ export default function App() {
             }
           >
             <Route path="account" element={<Account />} />
+            <Route path="billing/success" element={<BillingSuccess />} />
             <Route path="admin" element={<Admin />} />
             <Route path="interview/:id" element={<Interview />} />
             <Route path="report/:id" element={<Report />} />

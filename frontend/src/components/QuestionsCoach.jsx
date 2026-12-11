@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import FreeUses from './FreeUses'
 
 const TOPIC = { role: 'The role', team: 'The team', growth: 'Growth', process: 'How they work', company: 'The company' }
 
@@ -33,6 +34,7 @@ export default function QuestionsCoach({ jdId }) {
           <h2 className="font-semibold text-ink">
             <span aria-hidden="true">💬 </span>Questions to ask them
           </h2>
+          <FreeUses feature="questions_to_ask" className="mt-1" />
           <p className="text-sm text-slate-500">
             Every interview ends with “Do you have any questions for me?”. Have good ones ready.
           </p>

@@ -8,6 +8,7 @@ import { useAuth } from '../lib/auth'
 import { isDraft, saveDraft } from '../lib/documents'
 import { canRecord } from '../lib/recording'
 import { canSpeak, setVoicePref, speakSegments, voicePref, warmUpVoices } from '../lib/voice'
+import FreeUses from '../components/FreeUses'
 
 const PROFILES = [
   ['surprise', 'Surprise me'],
@@ -97,6 +98,7 @@ export function ReverseSetup() {
         <div>
           <p className="eyebrow">Reverse mode</p>
           <h1 className="mt-1 text-3xl font-extrabold">You're the interviewer</h1>
+          <FreeUses feature="reverse" className="mt-2" />
           <p className="mt-2 max-w-2xl text-slate-600">
             The AI plays a candidate for the job, with a hidden profile. Ask your questions,
             decide hire or no hire, then see who they really were and how well you interviewed.

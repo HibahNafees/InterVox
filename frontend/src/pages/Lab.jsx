@@ -4,6 +4,7 @@ import DocumentInput from '../components/DocumentInput'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { isDraft, saveDraft } from '../lib/documents'
+import FreeUses from '../components/FreeUses'
 
 const SETTINGS_KEY = 'intervox_lab_settings'
 const TABS = [
@@ -462,6 +463,7 @@ export default function Lab() {
         <div>
           <p className="eyebrow">Chat Lab</p>
           <h1 className="mt-1 text-3xl font-extrabold">Prepare, debate, compare</h1>
+          <FreeUses feature="lab" className="mt-2" />
           <p className="mt-2 max-w-2xl text-slate-600">
             Chat with a prep coach, let two hiring managers argue over your answer, or see how the model and
             temperature change a reply.

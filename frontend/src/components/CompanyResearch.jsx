@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
+import FreeUses from './FreeUses'
 
 // Read the company's public site; its "Why us?" questions can join the interview.
 export default function CompanyResearch({ role, research, onChange, include, onIncludeChange }) {
@@ -28,6 +29,7 @@ export default function CompanyResearch({ role, research, onChange, include, onI
           <h2 className="font-semibold text-ink">
             <span aria-hidden="true">🏢 </span>Company research
           </h2>
+          <FreeUses feature="company_research" className="mt-1" />
           <p className="text-sm text-slate-500">
             Paste the company's website. We read its public page and prepare you for “Why us?” questions.
           </p>

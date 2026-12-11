@@ -74,6 +74,8 @@ export default function Layout() {
     ...(coachOrg ? [['/coach', 'Coach']] : []),
     // Guests see every page and sign in when they submit (T-179).
     ...(user ? NAV : [['/', 'Home'], ...NAV.slice(1)]),
+    // Only accounts payments apply to see Premium (T-204).
+    ...(user?.billing && !user.billing.premium ? [['/pricing', 'Premium']] : []),
     ...(user?.is_admin ? [['/admin', 'Admin']] : []),
     ...(user?.can_use_demo ? [['/demo', 'Demo']] : []),
   ]

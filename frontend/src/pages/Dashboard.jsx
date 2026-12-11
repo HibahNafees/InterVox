@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { HeroScene, IconTile, Mascot } from '../components/Art'
+import { DashboardBilling } from '../components/BillingCards'
 import Assignments from '../components/Assignments'
 import { useDialogs } from '../components/ConfirmDialog'
 import ScoreChart from '../components/ScoreChart'
@@ -363,6 +364,8 @@ function Home({ user }) {
           <HeroScene className="hidden h-60 md:block" />
         </div>
       </div>
+
+      <DashboardBilling />
 
       <Assignments />
 

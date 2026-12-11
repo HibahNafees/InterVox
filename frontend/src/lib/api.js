@@ -39,10 +39,22 @@ export function setAdminToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, data = {}) {
     super(message)
     this.status = status
+    // 'payment_required' (402) when a free allowance is used up (T-204).
+    this.code = data.code
+    this.feature = data.feature
   }
+}
+
+// Billing events (T-204): a 402 opens the upgrade dialog wherever it happens,
+// and a finished POST may have used a free allowance, so the counts refresh.
+export const PAYMENT_REQUIRED_EVENT = 'intervox:payment-required'
+export const MAYBE_USED_EVENT = 'intervox:maybe-used'
+
+function emit(name, detail) {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(name, { detail }))
 }
 
 export async function api(path, { method = 'GET', body } = {}) {
@@ -64,6 +76,11 @@ export async function api(path, { method = 'GET', body } = {}) {
   }
 
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new ApiError(data.error || `Request failed (${res.status})`, res.status)
+  if (!res.ok) {
+    const err = new ApiError(data.error || `Request failed (${res.status})`, res.status, data)
+    if (res.status === 402 && data.code === 'payment_required') emit(PAYMENT_REQUIRED_EVENT, data)
+    throw err
+  }
+  if (method !== 'GET' && !path.startsWith('/billing')) emit(MAYBE_USED_EVENT, { path })
   return data
 }

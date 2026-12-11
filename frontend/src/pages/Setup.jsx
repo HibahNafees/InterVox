@@ -10,6 +10,7 @@ import { isDraft, saveDraft } from '../lib/documents'
 import { answerModePref, canRecord, setAnswerModePref } from '../lib/recording'
 import { HANDS_ON, useSmallScreen } from '../lib/useSmallScreen'
 import { usesFireVoice, voicePref } from '../lib/voice'
+import FreeUses from '../components/FreeUses'
 
 const DURATIONS = [10, 30, 45, 60]
 const NEGOTIATION_DURATIONS = [5, 10, 15, 20]
@@ -291,6 +292,7 @@ export default function Setup() {
         <p className="mt-2 text-slate-600">
           Add your résumé and the job you're going for, then choose how you want to practice.
         </p>
+        <FreeUses feature="interview" className="mt-3" />
       </header>
 
       {assignment && (

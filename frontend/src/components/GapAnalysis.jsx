@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
+import FreeUses from './FreeUses'
 
 const STATUS = {
   covered: ['✓', 'Covered', 'bg-emerald-100 text-emerald-700'],
@@ -37,6 +38,7 @@ export default function GapAnalysis({ resumeId, jdId }) {
           <h2 className="font-semibold text-ink">
             <span aria-hidden="true">🧩 </span>Résumé gap analysis
           </h2>
+          <FreeUses feature="gap_analysis" className="mt-1" />
           <p className="text-sm text-slate-500">
             See which requirements your résumé covers, and the questions the gaps will trigger.
           </p>
