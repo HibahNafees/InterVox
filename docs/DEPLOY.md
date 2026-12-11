@@ -104,6 +104,11 @@ If Oracle ever works out, move with a backup (section 4) and the same `.env`.
   `30 4 * * * cd /srv/intervox && docker compose -f docker-compose.yml -f deploy/compose.devbox.yml exec -T api flask demo-reset >> /var/log/intervox-demo.log 2>&1`.
   `ORG_FEATURE` (`off` / `admin_only` / `on`, default `admin_only`) decides who
   can see organizations; demo accounts open only from `/admin` (View as).
+- **Payments (T-204):** `PAYMENTS` (`off` / `test` / `on`, default `off`)
+  decides who sees Premium and the free allowances. The Stripe keys come from
+  the vault (`stripe-test` row) into `.env`, never from git. With `test` or
+  `on`, a missing Stripe setting stops the API at startup. Stripe dashboard
+  steps, the webhook URL and test cards are in `docs/PAYMENTS.md`.
 - **Before each deploy:** `cd frontend && npm audit` (should report 0).
 
 ## 5. Local check of the stack

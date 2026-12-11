@@ -166,3 +166,22 @@ Organizations (admin, coach, candidate), the coach dashboard, assignments, coach
 Local end-to-end check (headless Chromium): View as demo coach → dashboard (2 flagged), Jordan's page, report with comment → Back to admin → View as demo candidate → assignments, streak, goal, practice queue, report with the coach's comment; Start and Setup show the demo message. A regular account sees no Coach/Demo links, and curl gets 404 on `/api/orgs/...` and `/api/demo` both signed out and as a regular user.
 
 **Open from this check:** none. T-167 was closed as deferred on 2026-11-25: not needed while the feature is admin-only, but it must be built before `ORG_FEATURE=on`.
+
+## Check after Premium payments (2026-12-11, T-204)
+
+Stripe Checkout and the Customer Portal (test mode), free allowances per feature, a 402 paywall, and the website's pricing, upgrade dialog, free-uses chips, pass reminder and Manage billing. Off for everyone by default (`PAYMENTS=off`). Steps in `docs/PAYMENTS.md`.
+
+| Area | Status | Evidence / gap |
+|---|---|---|
+| Cost (hard rule 1) | ✅ | Stripe is the one service added besides Fire. It charges the users who pay; InterVox pays only Stripe's per-payment fee. The allowance check runs before any Fire call, so a refused request costs nothing (`test_one_free_interview_then_402`, `test_three_free_decodes`). The last free use can't be taken twice (`test_the_last_free_use_cannot_be_taken_twice`), and failed calls give the use back (`test_failed_planning_gives_the_free_use_back`, `test_failed_extra_gives_the_use_back`). The $1 budget still stops free users; Premium spend is tracked separately (`test_budget_still_stops_free_users_but_not_premium`, `test_admin_page_shows_premium_spend_apart`), and every daily cap still applies to Premium. |
+| Secrets (hard rule 2) | ✅ | The Stripe secret key and webhook secret live only in the server `.env` (from the vault row `stripe-test`); `.env.example` and `deploy/env.example` have empty values. The browser only gets Checkout/Portal URLs. Webhooks are refused without a valid signature (`test_webhook_refuses_a_bad_signature`), and a redelivered event changes nothing (`test_a_redelivered_event_changes_nothing`). Production refuses to start without the Stripe settings, and refuses `PAYMENTS=test` with a live key (`test_production_refuses_payments_without_stripe_settings`). |
+| Privacy (hard rule 3) | ✅ | Card details are entered only on Stripe's pages and never reach InterVox; the Account page says so. Delete my data cancels the subscription first, and the deletion waits if Stripe is down, so nobody is charged after deleting their account (`test_delete_my_data_cancels_the_subscription`, `test_delete_my_data_waits_when_stripe_is_down`). |
+| Respectful at every level (hard rule 5) | ✅ | Paywall wording is plain and polite: "You've used your free decode. Upgrade to Premium to keep practicing." / "Chat Lab is part of Premium." The interviewer and scoring prompts are unchanged, and nothing about payment appears inside an interview. |
+| Scores are practice feedback (hard rule 6) | ✅ | Premium unlocks more practice, not different scores. Scoring code and the disclaimers are unchanged. |
+| Interview controls, timer, modes | ✅ | Free interviews are limited to 30 minutes (15 for reverse, pressure, panel and negotiation); a longer request gets a clear message before planning (`test_free_interview_length_limit`). Free accounts get only the coding and design rounds they pick (`test_free_accounts_get_only_the_coding_rounds_they_pick`). Interviews already under way are never cut off by billing (`test_a_started_interview_keeps_its_use`). |
+| Rollout safety | ✅ | `PAYMENTS=off` changes nothing for anyone (`test_payments_off_changes_nothing`, `test_payments_off_hides_every_route_but_the_webhook`); `test` affects only the listed testers. Admins and demo accounts never pay or see billing. The website shows nothing billing-related unless `/auth/me` returns `billing` (`Billing.test.jsx`). The Android app has no checkout buttons. |
+| Interviewer behavior, adaptive difficulty, report, story bank | ✅ | Unchanged. |
+
+Checks: backend 549 passed and black clean; frontend 193 passed and lint clean. Not yet tried against Stripe itself: the next step is the test-mode dashboard setup, keys in the vault, a deploy with `PAYMENTS=off`, then `PAYMENTS=test` with one test account (`docs/PAYMENTS.md`).
+
+**Open from this check:** none.

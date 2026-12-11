@@ -77,6 +77,9 @@ export default function Account() {
           <li>Résumés and job descriptions delete themselves after 30 days unless you save them.</li>
           <li>Body-language analysis runs only in your browser; just a few percentages are saved.</li>
           <li>Shared report links can be turned off from the report at any time.</li>
+          {user?.billing && (
+            <li>Payments are handled by Stripe; InterVox never sees or stores your card details.</li>
+          )}
         </ul>
       </div>
 
