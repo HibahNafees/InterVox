@@ -153,11 +153,12 @@ def ensure_customer(user: User) -> BillingAccount:
 
 def _has_subscription(acct: BillingAccount | None) -> bool:
     return bool(
-        acct
-        and acct.plan in ("monthly", "yearly")
-        and acct.stripe_subscription_id
-        and billing.premium_active(acct)
+        acct and acct.stripe_subscription_id and billing.subscription_active(acct)
     )
+
+
+def _day(when: datetime) -> str:
+    return f"{when:%B} {when.day}, {when.year}"
 
 
 def checkout(user: User, plan: str, origin: str) -> str:
@@ -166,9 +167,22 @@ def checkout(user: User, plan: str, origin: str) -> str:
         raise BillingError("Choose Monthly, the 3-Month Pass or Yearly")
     acct = billing.account(user.id)
     if _has_subscription(acct):
-        raise BillingError(
-            "You already have a Premium plan. Use Manage billing to change it.", 409
-        )
+        name = PLAN_NAMES[acct.plan]
+        if plan != "pass":
+            # Switching Monthly <-> Yearly or renewing happens in the portal.
+            raise BillingError(
+                f"You already have {name}. Use Manage billing on your Account "
+                "page to switch between Monthly and Yearly, or to renew it.",
+                409,
+            )
+        if not acct.cancel_at_period_end:
+            raise BillingError(
+                f"{name} renews on {_day(acct.premium_until)}. To switch to the "
+                "3-Month Pass, cancel it in Manage billing first: the pass then "
+                "starts when it ends.",
+                409,
+            )
+        # A cancelled plan still running: the pass waits for it (grant_pass).
     try:
         acct = ensure_customer(user)
         params: dict = {
@@ -189,13 +203,9 @@ def checkout(user: User, plan: str, origin: str) -> str:
         if plan != "pass":
             sub: dict = {"metadata": {"user_id": str(user.id), "plan": plan}}
             # A pass still running: the plan starts billing when it ends.
-            if (
-                acct.plan == "pass"
-                and billing.premium_active(acct)
-                and acct.premium_until - utcnow() > MIN_TRIAL
-            ):
+            if billing.pass_active(acct) and acct.pass_until - utcnow() > MIN_TRIAL:
                 sub["trial_end"] = int(
-                    acct.premium_until.replace(tzinfo=timezone.utc).timestamp()
+                    acct.pass_until.replace(tzinfo=timezone.utc).timestamp()
                 )
             params["subscription_data"] = sub
         session = _plain(client().v1.checkout.sessions.create(params=params))
@@ -273,14 +283,16 @@ def apply_checkout(session: dict) -> None:
 
 
 def grant_pass(acct: BillingAccount) -> None:
-    """A 3-Month Pass: PASS_DAYS from now, or from the end of a pass still running."""
+    """A 3-Month Pass: PASS_DAYS from whatever Premium already runs (a pass, or
+    a cancelled subscription's last paid day), else from now. Only pass_until
+    changes, so the subscription's own events can't shorten it (T-209)."""
     now = utcnow()
-    running = acct.plan == "pass" and billing.premium_active(acct, now)
-    start = acct.premium_until if running else now
-    acct.plan = "pass"
-    acct.status = "paid"
-    acct.premium_until = start + timedelta(days=current_app.config["PASS_DAYS"])
-    acct.cancel_at_period_end = False
+    start = now
+    if billing.pass_active(acct, now):
+        start = max(start, acct.pass_until)
+    if billing.subscription_active(acct, now):
+        start = max(start, acct.premium_until)
+    acct.pass_until = start + timedelta(days=current_app.config["PASS_DAYS"])
 
 
 def retrieve_subscription(sub_id: str) -> dict:

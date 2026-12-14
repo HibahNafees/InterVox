@@ -25,13 +25,12 @@ def make_user(email="ada@example.com", name="Ada") -> User:
 
 
 def premium(user: User, plan="monthly", status="active", days=30) -> BillingAccount:
-    acct = BillingAccount(
-        user_id=user.id,
-        stripe_customer_id=f"cus_{user.id}",
-        plan=plan,
-        status=status,
-        premium_until=utcnow() + timedelta(days=days),
-    )
+    end = utcnow() + timedelta(days=days)
+    acct = BillingAccount(user_id=user.id, stripe_customer_id=f"cus_{user.id}")
+    if plan == "pass":  # a pass has its own end date (T-209)
+        acct.pass_until = end
+    else:
+        acct.plan, acct.status, acct.premium_until = plan, status, end
     db.session.add(acct)
     db.session.commit()
     return acct
@@ -217,7 +216,7 @@ def test_pass_reminder_three_days_before_the_end(on):
     user = make_user()
     acct = premium(user, plan="pass", status="paid", days=10)
     assert billing.summary(user)["pass_ends_soon"] is False
-    acct.premium_until = utcnow() + timedelta(days=2, hours=23)
+    acct.pass_until = utcnow() + timedelta(days=2, hours=23)
     db.session.commit()
     s = billing.summary(user)
     assert s["pass_ends_soon"] is True and s["plan"] == "pass"

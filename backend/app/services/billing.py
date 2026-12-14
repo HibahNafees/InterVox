@@ -126,12 +126,29 @@ def account(user_id: int) -> BillingAccount | None:
     return db.session.get(BillingAccount, user_id)
 
 
+def subscription_active(
+    acct: BillingAccount | None, now: datetime | None = None
+) -> bool:
+    """A paid (or trialing) subscription, renewing or cancelled but not ended."""
+    return bool(
+        acct is not None
+        and acct.plan in ("monthly", "yearly")
+        and acct.status in SUBSCRIPTION_OK
+        and acct.premium_until is not None
+        and acct.premium_until > (now or utcnow())
+    )
+
+
+def pass_active(acct: BillingAccount | None, now: datetime | None = None) -> bool:
+    return bool(
+        acct is not None
+        and acct.pass_until is not None
+        and acct.pass_until > (now or utcnow())
+    )
+
+
 def premium_active(acct: BillingAccount | None, now: datetime | None = None) -> bool:
-    if acct is None or acct.premium_until is None:
-        return False
-    if acct.premium_until <= (now or utcnow()):
-        return False
-    return acct.plan == "pass" or acct.status in SUBSCRIPTION_OK
+    return subscription_active(acct, now) or pass_active(acct, now)
 
 
 def is_premium(user: User | None) -> bool:
@@ -293,20 +310,26 @@ def allowances(user: User, offsets: dict[str, int] | None = None) -> dict:
 def summary(user: User, offsets: dict[str, int] | None = None) -> dict:
     """The billing block for /auth/me and /billing/me (only when applies(user))."""
     acct = account(user.id)
-    premium = premium_active(acct)
-    ends = acct.premium_until if acct is not None else None
+    now = utcnow()
+    sub_on = subscription_active(acct, now)
+    pass_on = pass_active(acct, now)
+    premium = sub_on or pass_on
+    # What runs now: the subscription while it lasts, then the pass.
+    plan = acct.plan if sub_on else "pass" if pass_on else None
+    ends = acct.premium_until if sub_on else acct.pass_until if pass_on else None
+    # A pass waiting for a subscription to end (shown as "then your pass runs").
+    pass_after = acct.pass_until if sub_on and pass_on else None
     pass_ends_soon = bool(
-        premium
-        and acct.plan == "pass"
-        and ends - utcnow() <= timedelta(days=PASS_REMINDER_DAYS)
+        plan == "pass" and ends - now <= timedelta(days=PASS_REMINDER_DAYS)
     )
     return {
         "mode": mode(),
         "premium": premium,
-        "plan": acct.plan if premium else None,
+        "plan": plan,
         "status": acct.status if acct is not None else None,
-        "premium_until": ends.isoformat() + "Z" if premium and ends else None,
-        "cancel_at_period_end": bool(acct and acct.cancel_at_period_end),
+        "premium_until": ends.isoformat() + "Z" if ends else None,
+        "cancel_at_period_end": bool(sub_on and acct.cancel_at_period_end),
+        "pass_until": pass_after.isoformat() + "Z" if pass_after else None,
         "pass_ends_soon": pass_ends_soon,
         "has_customer": bool(acct and acct.stripe_customer_id),
         "allowances": None if premium else allowances(user, offsets),

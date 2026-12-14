@@ -52,3 +52,14 @@ export function money(amount, currency = 'usd') {
 }
 
 export const PLAN_LABELS = { monthly: 'Premium Monthly', yearly: 'Premium Yearly', pass: '3-Month Pass' }
+
+// One sentence for the plan that runs now, and a pass waiting after it (T-209).
+export function planLine(billing) {
+  if (!billing?.premium) return ''
+  const label = PLAN_LABELS[billing.plan]
+  const ends = formatDate(billing.premium_until)
+  if (billing.plan === 'pass') return `${label}, until ${ends}. A pass doesn’t renew.`
+  if (!billing.cancel_at_period_end) return `${label}, renews on ${ends}.`
+  const then = billing.pass_until ? ` Then your 3-Month Pass runs until ${formatDate(billing.pass_until)}.` : ''
+  return billing.pass_until ? `${label}, cancelled: it ends on ${ends}.${then}` : `${label}, cancelled: Premium ends on ${ends}.`
+}

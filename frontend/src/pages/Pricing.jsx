@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatDate, money, PLAN_LABELS } from '../lib/billing'
+import { formatDate, money, PLAN_LABELS, planLine } from '../lib/billing'
 import { isNativeApp } from '../lib/native'
 
 const PERKS = [
@@ -35,6 +35,10 @@ export default function Pricing() {
   const app = isNativeApp()
   const billing = user?.billing
   const hasSubscription = billing?.premium && billing.plan !== 'pass'
+  // A renewing plan has to be cancelled before a pass; a cancelled one lets the
+  // pass start when it ends (T-209).
+  const passBlocked = hasSubscription && !billing.cancel_at_period_end
+  const passQueued = billing?.premium && (billing.plan === 'pass' || billing.pass_until)
 
   useEffect(() => {
     api('/billing/plans')
@@ -67,11 +71,7 @@ export default function Pricing() {
 
       {billing?.premium && (
         <p className="card p-5 text-sm text-slate-700">
-          You have {PLAN_LABELS[billing.plan]}
-          {billing.premium_until &&
-            (billing.plan === 'pass' || billing.cancel_at_period_end
-              ? `, until ${formatDate(billing.premium_until)}.`
-              : `, renewing on ${formatDate(billing.premium_until)}.`)}{' '}
+          You have {planLine(billing)}{' '}
           {hasSubscription && (
             <Link to="/account" className="font-semibold text-brand-700 underline">
               Manage billing
@@ -118,15 +118,25 @@ export default function Pricing() {
                 <button
                   type="button"
                   className="btn-primary"
-                  disabled={Boolean(busy) || (hasSubscription && p.plan !== 'pass')}
+                  disabled={Boolean(busy) || (p.plan === 'pass' ? passBlocked : hasSubscription)}
                   onClick={() => choose(p.plan)}
                 >
                   {busy === p.plan
                     ? 'Opening checkout…'
-                    : p.plan === 'pass' && billing?.plan === 'pass' && billing.premium
+                    : p.plan === 'pass' && passQueued
                       ? 'Add 90 more days'
                       : `Choose ${p.name}`}
                 </button>
+              )}
+              {!app && p.plan === 'pass' && hasSubscription && (
+                <p className="text-xs text-slate-600">
+                  {passBlocked
+                    ? `To switch, cancel ${PLAN_LABELS[billing.plan]} in Manage billing first. The pass then starts when it ends.`
+                    : `Starts when ${PLAN_LABELS[billing.plan]} ends on ${formatDate(billing.premium_until)}.`}
+                </p>
+              )}
+              {!app && p.plan !== 'pass' && hasSubscription && (
+                <p className="text-xs text-slate-600">Switch between Monthly and Yearly in Manage billing.</p>
               )}
             </li>
           ))}

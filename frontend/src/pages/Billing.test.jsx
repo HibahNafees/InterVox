@@ -87,6 +87,57 @@ describe('pricing', () => {
     expect(JSON.parse(call.opts.body)).toEqual({ plan: 'yearly' })
   })
 
+  const MONTHLY = {
+    ...FREE,
+    premium: true,
+    plan: 'monthly',
+    status: 'active',
+    premium_until: '2027-01-14T21:00:00Z',
+    has_customer: true,
+    allowances: null,
+  }
+
+  it('a renewing plan must be cancelled before a pass (T-209)', async () => {
+    respond({
+      'GET /api/auth/me': [200, { user: { ...ADA, billing: MONTHLY } }],
+      'GET /api/billing/plans': [200, { plans: PLANS }],
+    })
+    renderAt('/pricing')
+    expect(await screen.findByRole('button', { name: 'Choose 3-Month Pass' })).toBeDisabled()
+    expect(screen.getByText(/cancel Premium Monthly in Manage billing first/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose Premium Yearly' })).toBeDisabled()
+  })
+
+  it('after cancelling, the pass can be bought and starts when the plan ends (T-209)', async () => {
+    const calls = respond({
+      'GET /api/auth/me': [200, { user: { ...ADA, billing: { ...MONTHLY, cancel_at_period_end: true } } }],
+      'GET /api/billing/plans': [200, { plans: PLANS }],
+      'POST /api/billing/checkout': [200, { url: 'https://checkout.stripe.test/cs_p' }],
+    })
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    renderAt('/pricing')
+    const pass = await screen.findByRole('button', { name: 'Choose 3-Month Pass' })
+    expect(pass).toBeEnabled()
+    expect(screen.getByText(/Starts when Premium Monthly ends on/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Choose Premium Monthly' })).toBeDisabled()
+    await userEvent.click(pass)
+    await waitFor(() => expect(assign).toHaveBeenCalledWith('https://checkout.stripe.test/cs_p'))
+    const call = calls.find((c) => c.key === 'POST /api/billing/checkout')
+    expect(JSON.parse(call.opts.body)).toEqual({ plan: 'pass' })
+  })
+
+  it('a pass waiting after a cancelled plan shows on Pricing (T-209)', async () => {
+    const queued = { ...MONTHLY, cancel_at_period_end: true, pass_until: '2027-04-14T21:00:00Z' }
+    respond({
+      'GET /api/auth/me': [200, { user: { ...ADA, billing: queued } }],
+      'GET /api/billing/plans': [200, { plans: PLANS }],
+    })
+    renderAt('/pricing')
+    expect(await screen.findByText(/Then your 3-Month Pass runs until/)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Add 90 more days' })).toBeEnabled()
+  })
+
   it('has no buttons inside the Android app', async () => {
     isNativeApp.mockReturnValue(true)
     respond({

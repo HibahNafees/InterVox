@@ -17,6 +17,23 @@ Prices live in Stripe, so a price change only needs a new price id. A second
 pass bought before the first ends adds 90 days. Three days before a pass ends,
 the dashboard shows a reminder to buy another or choose a plan.
 
+**Switching between plans (T-209).** A subscription and a pass have separate
+end dates (`billing_accounts.premium_until` for the subscription and
+`pass_until` for the pass), so neither can cut the other short. Premium runs
+while either one does.
+
+| You have | Monthly / Yearly | 3-Month Pass |
+|---|---|---|
+| nothing | Checkout | Checkout, starts now |
+| a pass | Checkout; billing starts when the pass ends (`trial_end`) | adds 90 days |
+| Monthly or Yearly, renewing | switch in Manage billing (Customer Portal) | cancel first; the pricing page says so (409 otherwise) |
+| Monthly or Yearly, cancelled | renew or switch in Manage billing | Checkout; the pass starts the day the plan ends |
+
+The old subscription's later events (`updated`, `deleted`) only change the
+subscription fields, never `pass_until`. If someone renews a cancelled plan
+*after* buying a pass, both run at once: the pass days don't move. That's
+rare, and they chose both.
+
 ## Free allowances
 
 All of them are in one table, `FREE` in `backend/app/services/billing.py`. They
@@ -112,7 +129,9 @@ sandbox", US, USD):
   (lookup key `premium_monthly`), $44.99 one-time (`premium_3month`), and
   $129.99 recurring yearly (`premium_yearly`).
 - The **Customer Portal** configuration (the default one): cancel at period
-  end, update payment method, invoice history, update email and address.
+  end, update payment method, invoice history, update email and address, and
+  switch between Monthly and Yearly (prorated and invoiced at once; the
+  quantity can't be changed, T-209).
   Default return URL `https://www.intervox.site/account`.
 - A **webhook** to `https://intervox.duckdns.org/api/billing/webhook` for
   the seven events above.

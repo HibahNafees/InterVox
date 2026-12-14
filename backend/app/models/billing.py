@@ -11,8 +11,10 @@ from .base import created_at_column, utcnow
 
 
 class BillingAccount(db.Model):
-    """A user's Stripe customer and Premium state. Premium while premium_until is
-    in the future (and, for a subscription, its status is active/trialing)."""
+    """A user's Stripe customer and Premium state. The subscription (plan,
+    status, premium_until = its period end) and the 3-Month Pass (pass_until)
+    are kept apart, so neither can cut the other short (T-209). Premium while
+    either one runs."""
 
     __tablename__ = "billing_accounts"
 
@@ -22,14 +24,18 @@ class BillingAccount(db.Model):
     stripe_customer_id: Mapped[str | None] = mapped_column(
         String(64), unique=True, nullable=True
     )
-    # "monthly", "yearly" (subscriptions) or "pass" (one-time, PASS_DAYS long).
+    # The subscription's plan: "monthly" or "yearly".
     plan: Mapped[str | None] = mapped_column(String(16), nullable=True)
-    # Stripe's subscription status, or "paid" for a pass.
+    # Stripe's subscription status.
     status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     stripe_subscription_id: Mapped[str | None] = mapped_column(
         String(64), unique=True, nullable=True
     )
+    # When the subscription's paid period ends.
     premium_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # When the 3-Month Pass (or passes, stacked) ends. A pass bought while a
+    # cancelled subscription still runs starts when that subscription ends.
+    pass_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     cancel_at_period_end: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="0"
     )

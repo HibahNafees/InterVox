@@ -270,9 +270,7 @@ def test_a_plan_bought_during_a_pass_starts_when_the_pass_ends(
         BillingAccount(
             user_id=1,
             stripe_customer_id="cus_1",
-            plan="pass",
-            status="paid",
-            premium_until=utcnow() + timedelta(days=20),
+            pass_until=utcnow() + timedelta(days=20),
         )
     )
     db.session.commit()
@@ -340,28 +338,28 @@ def test_pass_lasts_90_days_and_a_second_one_stacks(app, client, auth, stripe_fa
         "customer": "cus_1",
     }
     send(client, app, event("checkout.session.completed", paid))
-    first_end = acct().premium_until
-    assert premium() and acct().plan == "pass"
+    first_end = acct().pass_until
+    assert premium() and acct().plan is None  # plan is the subscription's
     assert abs((first_end - utcnow()) - timedelta(days=90)) < timedelta(minutes=1)
 
     # The success page reports the same checkout: no second 90 days.
     stripe_fake.sessions["cs_p1"] = paid
     res = client.post("/api/billing/sync", json={"session_id": "cs_p1"}, headers=auth)
     assert res.status_code == 200 and res.get_json()["billing"]["plan"] == "pass"
-    assert acct().premium_until == first_end
+    assert acct().pass_until == first_end
 
     second = {**paid, "id": "cs_p2"}
     send(client, app, event("checkout.session.completed", second))
-    assert acct().premium_until == first_end + timedelta(days=90)
+    assert acct().pass_until == first_end + timedelta(days=90)
 
     # 3 days before the end the dashboard is reminded; after it, free again.
     a = acct()
-    a.premium_until = utcnow() + timedelta(days=2)
+    a.pass_until = utcnow() + timedelta(days=2)
     db.session.commit()
     assert client.get("/api/billing/me", headers=auth).get_json()["billing"][
         "pass_ends_soon"
     ]
-    a.premium_until = utcnow() - timedelta(seconds=1)
+    a.pass_until = utcnow() - timedelta(seconds=1)
     db.session.commit()
     assert not premium()
 
@@ -427,10 +425,81 @@ def test_a_pass_paid_in_yen_lasts_90_days(app, client, auth, stripe_fake):
     assert (
         send(client, app, event("checkout.session.completed", paid)).status_code == 200
     )
-    assert premium() and acct().plan == "pass"
-    assert abs((acct().premium_until - utcnow()) - timedelta(days=90)) < timedelta(
+    assert premium() and acct().pass_until is not None
+    assert abs((acct().pass_until - utcnow()) - timedelta(days=90)) < timedelta(
         minutes=1
     )
+
+
+def _monthly(app, client, stripe_fake, **extra):
+    stripe_fake.subs["sub_1"] = sub(**extra)
+    send(client, app, event("customer.subscription.updated", {"id": "sub_1"}))
+
+
+def test_a_renewing_plan_points_to_manage_billing(app, client, auth, stripe_fake):
+    _monthly(app, client, stripe_fake)
+    res = client.post("/api/billing/checkout", json={"plan": "pass"}, headers=auth)
+    assert res.status_code == 409
+    assert "cancel it in Manage billing first" in res.get_json()["error"]
+    res = client.post("/api/billing/checkout", json={"plan": "yearly"}, headers=auth)
+    assert res.status_code == 409
+    assert "switch between Monthly and Yearly" in res.get_json()["error"]
+
+
+def test_a_pass_after_cancelling_waits_for_the_plan_to_end(
+    app, client, auth, stripe_fake
+):
+    """T-209: Monthly cancelled (Stripe sets cancel_at), still paid for 30 days.
+    The pass can be bought, starts when the month ends, and the old
+    subscription's later events never shorten it."""
+    _monthly(app, client, stripe_fake, cancel_at=int(time.time()) + 30 * DAY)
+    sub_end = acct().premium_until
+    res = client.post("/api/billing/checkout", json={"plan": "pass"}, headers=auth)
+    assert res.status_code == 200 and stripe_fake.calls[-1][3]["mode"] == "payment"
+    # Monthly and Yearly still go through Manage billing (renew or switch).
+    res = client.post("/api/billing/checkout", json={"plan": "monthly"}, headers=auth)
+    assert res.status_code == 409
+
+    paid = {
+        "id": "cs_after",
+        "mode": "payment",
+        "payment_status": "paid",
+        "client_reference_id": "1",
+        "customer": "cus_1",
+    }
+    send(client, app, event("checkout.session.completed", paid))
+    assert acct().pass_until == sub_end + timedelta(days=90)
+    me = client.get("/api/billing/me", headers=auth).get_json()["billing"]
+    assert me["plan"] == "monthly" and me["cancel_at_period_end"] is True
+    assert me["pass_until"] and not me["pass_ends_soon"]
+
+    # A late update about the cancelled month changes nothing for the pass.
+    _monthly(app, client, stripe_fake, cancel_at=int(time.time()) + 30 * DAY)
+    assert acct().pass_until == sub_end + timedelta(days=90)
+
+    # The month ends: Stripe deletes the subscription; the pass carries on.
+    stripe_fake.subs["sub_1"] = sub(status="canceled", days=0)
+    send(client, app, event("customer.subscription.deleted", {"id": "sub_1"}))
+    assert premium()
+    me = client.get("/api/billing/me", headers=auth).get_json()["billing"]
+    assert me["plan"] == "pass" and me["pass_until"] is None
+    assert me["premium_until"].startswith(
+        (sub_end + timedelta(days=90)).isoformat()[:16]
+    )
+
+
+def test_a_second_pass_after_a_cancelled_plan_stacks(app, client, auth, stripe_fake):
+    _monthly(app, client, stripe_fake, cancel_at=int(time.time()) + 10 * DAY)
+    sub_end = acct().premium_until
+    for cs in ("cs_a", "cs_b"):
+        paid = {
+            "id": cs,
+            "mode": "payment",
+            "payment_status": "paid",
+            "client_reference_id": "1",
+        }
+        send(client, app, event("checkout.session.completed", paid))
+    assert acct().pass_until == sub_end + timedelta(days=180)
 
 
 def test_unpaid_pass_checkout_gives_nothing(app, client, auth, stripe_fake):
@@ -481,9 +550,10 @@ def test_a_redelivered_event_changes_nothing(app, client, auth, stripe_fake):
     }
     evt = event("checkout.session.completed", paid, "evt_same")
     assert send(client, app, evt).get_json() == {"ok": True}
-    end = acct().premium_until
+    end = acct().pass_until
+    assert end is not None
     assert send(client, app, evt).get_json()["duplicate"] is True
-    assert acct().premium_until == end
+    assert acct().pass_until == end
     assert db.session.get(StripeEvent, "evt_same") is not None
 
 

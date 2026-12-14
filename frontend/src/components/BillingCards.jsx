@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatDate, LABELS, PLAN_LABELS } from '../lib/billing'
+import { formatDate, LABELS, planLine } from '../lib/billing'
 import { isNativeApp } from '../lib/native'
 
 // The dashboard's billing parts (T-204): a reminder when a pass is ending and
@@ -74,19 +74,11 @@ export function AccountBilling() {
     }
   }
 
-  const ends = formatDate(billing.premium_until)
   return (
     <div className="card space-y-3 p-6 text-sm text-slate-700">
       <h2 className="text-lg font-bold text-slate-900">Plan</h2>
       {billing.premium ? (
-        <p>
-          {PLAN_LABELS[billing.plan]}
-          {billing.plan === 'pass'
-            ? `, until ${ends}. A pass doesn't renew.`
-            : billing.cancel_at_period_end
-              ? `, cancelled: Premium ends on ${ends}.`
-              : `, renews on ${ends}.`}
-        </p>
+        <p>{planLine(billing)}</p>
       ) : (
         <p>
           Free.{' '}

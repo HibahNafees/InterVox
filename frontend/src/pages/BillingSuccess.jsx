@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { formatDate, PLAN_LABELS } from '../lib/billing'
+import { planLine } from '../lib/billing'
 
 // Back from Stripe Checkout (T-204): ask the server to check the payment now,
 // so Premium shows even if Stripe's webhook hasn't arrived yet.
@@ -36,13 +36,7 @@ export default function BillingSuccess() {
             🎉
           </p>
           <h1 className="text-2xl font-extrabold text-ink">You’re Premium</h1>
-          <p className="text-slate-600">
-            {PLAN_LABELS[billing.plan]}
-            {billing.premium_until &&
-              (billing.plan === 'pass'
-                ? `, until ${formatDate(billing.premium_until)}.`
-                : `, renewing on ${formatDate(billing.premium_until)}.`)}
-          </p>
+          <p className="text-slate-600">{planLine(billing)}</p>
           <Link to="/setup" className="btn-primary">
             Start a practice interview
           </Link>
