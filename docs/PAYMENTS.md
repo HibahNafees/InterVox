@@ -90,7 +90,14 @@ Checkout returns to `<website>/billing/success`, and the Portal returns to
 Webhook events used: `checkout.session.completed`,
 `checkout.session.async_payment_succeeded`, `customer.subscription.created`,
 `customer.subscription.updated`, `customer.subscription.deleted`,
-`invoice.paid`, `invoice.payment_failed`.
+`invoice.paid`, `invoice.payment_failed`, `charge.refunded`.
+
+**Refunds (T-213).** A 3-Month Pass is final once paid: the website has no
+cancel or refund button. People stop automatic payments by cancelling Monthly
+or Yearly in Manage billing. If the owner refunds a pass by hand in the Stripe
+dashboard, a **full** refund takes back that pass's 90 days (Premium ends if no
+days are left); a partial refund changes nothing. To refund a subscription,
+also cancel it in Stripe: its own events then end that Premium.
 
 **Delete my data** cancels any subscription at once, before the account is deleted.
 
@@ -134,7 +141,7 @@ sandbox", US, USD):
   quantity can't be changed, T-209).
   Default return URL `https://www.intervox.site/account`.
 - A **webhook** to `https://intervox.duckdns.org/api/billing/webhook` for
-  the seven events above.
+  the eight events above (`charge.refunded` added 2026-12-14, T-213).
 - Coupon "Launch 20% off" (20% off, once) with the promotion code
   **`LAUNCH20`**. People type it on Stripe's Checkout page.
 

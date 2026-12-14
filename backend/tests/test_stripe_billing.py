@@ -80,6 +80,12 @@ class FakeStripe:
     def checkout_retrieve(self, sid):
         return self.sessions[sid]
 
+    def checkout_list(self, params):
+        pi = params.get("payment_intent")
+        return {
+            "data": [x for x in self.sessions.values() if x.get("payment_intent") == pi]
+        }
+
     def portal_create(self, params):
         return {"url": "https://billing.stripe.test/p"}
 
@@ -500,6 +506,74 @@ def test_a_second_pass_after_a_cancelled_plan_stacks(app, client, auth, stripe_f
         }
         send(client, app, event("checkout.session.completed", paid))
     assert acct().pass_until == sub_end + timedelta(days=180)
+
+
+# --- refunds (T-213): a pass refunded in full loses its days -------------------------
+
+
+def _paid_pass(app, client, stripe_fake, cs: str, pi: str) -> None:
+    paid = {
+        "id": cs,
+        "mode": "payment",
+        "payment_status": "paid",
+        "payment_intent": pi,
+        "client_reference_id": "1",
+        "customer": "cus_1",
+    }
+    stripe_fake.sessions[cs] = paid
+    send(client, app, event("checkout.session.completed", paid))
+
+
+def refunded(pi: str, full: bool = True, eid: str | None = None) -> dict:
+    charge = {"id": f"ch_{pi}", "payment_intent": pi, "refunded": full}
+    return event("charge.refunded", charge, eid)
+
+
+def test_a_fully_refunded_pass_ends_premium(app, client, auth, stripe_fake):
+    _paid_pass(app, client, stripe_fake, "cs_r1", "pi_r1")
+    assert premium()
+    assert send(client, app, refunded("pi_r1")).status_code == 200
+    assert not premium()
+
+
+def test_refunding_one_of_two_passes_takes_back_its_90_days(
+    app, client, auth, stripe_fake
+):
+    _paid_pass(app, client, stripe_fake, "cs_r1", "pi_r1")
+    _paid_pass(app, client, stripe_fake, "cs_r2", "pi_r2")
+    both = acct().pass_until
+    send(client, app, refunded("pi_r2"))
+    assert acct().pass_until == both - timedelta(days=90) and premium()
+    # Stripe reports the same refund again (another event): nothing more.
+    send(client, app, refunded("pi_r2", eid="evt_again"))
+    assert acct().pass_until == both - timedelta(days=90)
+
+
+def test_partial_refunds_and_subscription_refunds_change_nothing(
+    app, client, auth, stripe_fake
+):
+    _paid_pass(app, client, stripe_fake, "cs_r1", "pi_r1")
+    end = acct().pass_until
+    send(client, app, refunded("pi_r1", full=False))
+    # A subscription invoice's charge has no Checkout pass behind it.
+    send(client, app, refunded("pi_invoice"))
+    assert acct().pass_until == end and premium()
+
+
+def test_a_refund_for_a_pass_never_granted_takes_nothing(
+    app, client, auth, stripe_fake
+):
+    _paid_pass(app, client, stripe_fake, "cs_r1", "pi_r1")
+    end = acct().pass_until
+    stripe_fake.sessions["cs_x"] = {
+        "id": "cs_x",
+        "mode": "payment",
+        "payment_status": "unpaid",
+        "payment_intent": "pi_x",
+        "client_reference_id": "1",
+    }
+    send(client, app, refunded("pi_x"))
+    assert acct().pass_until == end
 
 
 def test_unpaid_pass_checkout_gives_nothing(app, client, auth, stripe_fake):

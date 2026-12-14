@@ -295,6 +295,43 @@ def grant_pass(acct: BillingAccount) -> None:
     acct.pass_until = start + timedelta(days=current_app.config["PASS_DAYS"])
 
 
+def apply_refund(charge: dict) -> None:
+    """A 3-Month Pass refunded in full (by the owner, in Stripe's dashboard:
+    the website has no refund button) takes back that pass's PASS_DAYS, so
+    Premium ends if it has no days left (T-213). A partial refund changes
+    nothing. A refunded subscription payment changes nothing here either:
+    cancelling the subscription in Stripe ends that Premium through its own
+    events."""
+    if not charge.get("refunded"):
+        return
+    pi = charge.get("payment_intent")
+    pi_id = pi["id"] if isinstance(pi, dict) else pi
+    if not pi_id:
+        return
+    found = (
+        _plain(
+            client().v1.checkout.sessions.list(
+                params={"payment_intent": pi_id, "limit": 1}
+            )
+        ).get("data")
+        or []
+    )
+    session = _plain(found[0]) if found else {}
+    if session.get("mode") != "payment":
+        return  # not a pass bought through Checkout
+    if db.session.get(StripeEvent, f"pass:{session['id']}") is None:
+        return  # never granted, so nothing to take back
+    if _seen(f"refund:{session['id']}", "pass_refunded"):
+        return  # Stripe can report the same refund more than once
+    user_id = _user_id(session)
+    acct = billing.account(user_id) if user_id is not None else None
+    if acct is None or acct.pass_until is None:
+        return
+    now = utcnow()
+    left = acct.pass_until - timedelta(days=current_app.config["PASS_DAYS"])
+    acct.pass_until = left if left > now else now
+
+
 def retrieve_subscription(sub_id: str) -> dict:
     return _plain(client().v1.subscriptions.retrieve(sub_id))
 
@@ -357,6 +394,7 @@ CHECKOUT_EVENTS = (
     "checkout.session.async_payment_succeeded",
 )
 INVOICE_EVENTS = ("invoice.paid", "invoice.payment_failed")
+REFUND_EVENTS = ("charge.refunded",)
 
 
 def handle_event(event: dict) -> None:
@@ -366,6 +404,8 @@ def handle_event(event: dict) -> None:
         apply_checkout(obj)
     elif kind in SUBSCRIPTION_EVENTS:
         sync_subscription(retrieve_subscription(obj["id"]))
+    elif kind in REFUND_EVENTS:
+        apply_refund(obj)
     elif kind in INVOICE_EVENTS:
         sub_id = _invoice_subscription(obj)
         if sub_id:

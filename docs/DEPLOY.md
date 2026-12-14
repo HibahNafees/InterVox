@@ -94,9 +94,9 @@ If Oracle ever works out, move with a backup (section 4) and the same `.env`.
   Fire spend and budget left. New sessions pause automatically at $1/month.
 - **Update:** `git pull && docker compose up -d --build` (migrations run on start).
 - **Logs:** `docker compose logs -f api`.
-- **Backups** (daily at 03:00, keeps 14): `crontab -e` and add
+- **Backups** (daily at 03:00 and before each deploy; keeps 14 days, at least 14 files): `crontab -e` and add
   `0 3 * * * $HOME/InterVox/deploy/backup.sh` (on the devbox, `/srv/intervox/deploy/backup.sh`). Restore with
-  `gunzip -c ~/backups/db-DATE.sql.gz | docker compose exec -T db sh -c 'mysql -u mock -p"$MYSQL_PASSWORD" mock_interviewer'`.
+  `gunzip -c ~/backups/db-DATE-TIME.sql.gz | docker compose exec -T db sh -c 'mysql -u mock -p"$MYSQL_PASSWORD" mock_interviewer'`, using the newest file from before the problem (`ls -lt ~/backups`). Each backup has the date and time in its name, so a backup before a deploy never replaces the night's one (T-211).
 - **Expired documents** are deleted daily by the `purge` service.
 - **Sales demo** (T-166): `docker compose exec -T api flask demo-reset` deletes and
   re-seeds the fictional "Northstar Career Partners" org (no Fire calls). Run it
