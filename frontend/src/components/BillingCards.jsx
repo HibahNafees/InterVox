@@ -74,6 +74,8 @@ export function AccountBilling() {
     }
   }
 
+  const cancelled = billing.cancel_at_period_end
+  const hasPass = billing.plan === 'pass' || Boolean(billing.pass_until)
   return (
     <div className="card space-y-3 p-6 text-sm text-slate-700">
       <h2 className="text-lg font-bold text-slate-900">Plan</h2>
@@ -89,6 +91,18 @@ export function AccountBilling() {
               See Premium plans
             </Link>
           )}
+        </p>
+      )}
+      {billing.premium && !isNativeApp() && (cancelled || hasPass) && (
+        // The portal can renew a plan but never sells a pass: point to Pricing (T-212).
+        <p>
+          {cancelled && !hasPass ? 'Want Premium to continue? Renew it in Manage billing, or ' : 'Need more time? '}
+          <Link to="/pricing" className="font-semibold text-brand-700 underline">
+            {cancelled && !hasPass
+              ? 'buy a 3-Month Pass that starts when it ends'
+              : 'add 90 more days with another pass'}
+          </Link>
+          .
         </p>
       )}
       {billing.status === 'past_due' && (

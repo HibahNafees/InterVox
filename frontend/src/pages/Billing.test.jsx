@@ -259,6 +259,33 @@ describe('account and checkout return', () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith('https://billing.stripe.test/p'))
   })
 
+  it('a cancelled plan links from Account and the menu to Pricing for a pass (T-212)', async () => {
+    const cancelled = {
+      ...FREE,
+      premium: true,
+      plan: 'monthly',
+      status: 'active',
+      premium_until: '2027-01-14T21:00:00Z',
+      cancel_at_period_end: true,
+      has_customer: true,
+      allowances: null,
+    }
+    respond({ 'GET /api/auth/me': [200, { user: { ...ADA, billing: cancelled } }] })
+    renderAt('/account')
+    expect(await screen.findByText(/Premium Monthly, cancelled: Premium ends on/)).toBeInTheDocument()
+    const link = screen.getByRole('link', { name: 'buy a 3-Month Pass that starts when it ends' })
+    expect(link).toHaveAttribute('href', '/pricing')
+    expect(screen.getAllByRole('link', { name: 'Plans' })[0]).toHaveAttribute('href', '/pricing')
+  })
+
+  it('a renewing plan has no pass link on Account', async () => {
+    const monthly = { ...FREE, premium: true, plan: 'monthly', status: 'active', premium_until: '2027-01-14T21:00:00Z', has_customer: true, allowances: null }
+    respond({ 'GET /api/auth/me': [200, { user: { ...ADA, billing: monthly } }] })
+    renderAt('/account')
+    expect(await screen.findByText(/Premium Monthly, renews on/)).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /3-Month Pass/ })).toBeNull()
+  })
+
   it('the success page checks the payment and says Premium is on', async () => {
     const premium = { ...FREE, premium: true, plan: 'pass', status: 'paid', premium_until: '2027-03-09T00:00:00Z', allowances: null }
     const calls = respond({
