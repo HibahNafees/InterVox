@@ -77,41 +77,68 @@ Webhook events used: `checkout.session.completed`,
 
 **Delete my data** cancels any subscription at once, before the account is deleted.
 
-## Setting up Stripe (test mode first)
+## Local currencies (Adaptive Pricing)
 
-Do all of this with **Test mode** switched on in the Stripe dashboard.
+Every Checkout session turns on Stripe **Adaptive Pricing**
+(`adaptive_pricing: {enabled: true}` in `stripe_billing.checkout`). People
+outside the US see the price in their own currency on Stripe's page and pay in
+it, at a rate Stripe guarantees for 24 hours. The customer pays the 2–4%
+conversion fee; InterVox pays nothing extra. Renewals keep charging the
+subscriber's local currency.
 
-1. **Product and prices:** Product catalog → Add product "InterVox Premium".
-   Add three prices: $19.99 recurring monthly, $44.99 one-time, and $129.99
-   recurring yearly. Copy each `price_...` id.
-2. **Customer Portal:** Settings → Billing → Customer portal. Allow cancelling
-   subscriptions (at period end), updating payment methods and viewing
-   invoices. Save.
-3. **Webhook:** Developers → Webhooks → Add endpoint
-   `https://intervox.duckdns.org/api/billing/webhook` with the seven events
-   above. Copy the signing secret (`whsec_...`).
-4. **Promo code (optional):** Product catalog → Coupons → create one (for
-   example 20% off once), then add a customer-facing promotion code to it.
-   People type it on Stripe's Checkout page.
-5. **Keys into the vault, never into chat or git.** The secret key is under
-   Developers → API keys (`sk_test_...`):
+USD stays the base. The prices, the Checkout session's `currency` and
+`amount_total`, and the pricing page all stay in US dollars. The local amount
+is only in Stripe's `presentment_details`. Premium never looks at amounts or
+currencies: a subscription follows its price id (or `metadata.plan`) and
+status, and a pass follows `payment_status`
+(`test_paying_in_another_currency_gives_the_same_premium`,
+`test_a_pass_paid_in_yen_lasts_90_days`). Refunds go out in USD at the
+original rate.
 
-   ```bash
-   psql -d firecontrol -c "INSERT INTO ai_providers (slug, label, auth, is_active, app)
-     VALUES ('stripe-test', 'Stripe (test mode)', jsonb_build_object(
-       'secret_key', 'sk_test_...', 'webhook_secret', 'whsec_...',
-       'price_monthly', 'price_...', 'price_3month', 'price_...', 'price_yearly', 'price_...'),
-       true, 'intervox');"
-   ```
+Checkout is limited to cards with `allowed_payment_method_types`. The account's
+API version (2026-11-18) refuses the older `payment_method_types` (T-206).
+For cross-border subscriptions, Adaptive Pricing works with cards, Link, Apple
+Pay and Google Pay.
 
-   The price ids aren't secret, but keeping them in the same row makes the
-   deploy step a single copy.
+To see it in test mode, give a Checkout email such as
+`test+location_FR@example.com`.
+
+## Stripe setup (test mode: done 2026-12-14)
+
+These were created through the API in the test-mode sandbox ("Intervox
+sandbox", US, USD):
+
+- Product **InterVox Premium**, with three prices: $19.99 recurring monthly
+  (lookup key `premium_monthly`), $44.99 one-time (`premium_3month`), and
+  $129.99 recurring yearly (`premium_yearly`).
+- The **Customer Portal** configuration (the default one): cancel at period
+  end, update payment method, invoice history, update email and address.
+  Default return URL `https://www.intervox.site/account`.
+- A **webhook** to `https://intervox.duckdns.org/api/billing/webhook` for
+  the seven events above.
+- Coupon "Launch 20% off" (20% off, once) with the promotion code
+  **`LAUNCH20`**. People type it on Stripe's Checkout page.
+
+Everything lives in the vault row **`stripe`**, never in chat or git:
+
+| `auth` key | Goes into `.env` as |
+|---|---|
+| `secret_key` (`sk_test_...`) | `STRIPE_SECRET_KEY` |
+| `webhook_secret` (`whsec_...`) | `STRIPE_WEBHOOK_SECRET` |
+| `price_monthly` | `STRIPE_PRICE_MONTHLY` |
+| `price_3month` | `STRIPE_PRICE_3MONTH` |
+| `price_yearly` | `STRIPE_PRICE_YEARLY` |
+| `product`, `portal_configuration`, `webhook_endpoint` | not used by the app (for reference) |
+
+```bash
+psql -d firecontrol -Atc "SELECT jsonb_object_keys(auth) FROM ai_providers WHERE slug = 'stripe';"
+```
 
 ## Deploy and try it
 
 The deploy goes through master (ticket `pending_review` → `pm approve T-n`).
 Master pulls, rebuilds `api` and `purge` (the migrations are additive), and
-copies the `stripe-test` values into `/srv/intervox/.env` as
+copies the `stripe` vault values into `/srv/intervox/.env` as
 `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PRICE_*`. It keeps
 **`PAYMENTS=off`**, so nothing changes for anyone.
 
@@ -128,5 +155,5 @@ To try it, set `PAYMENTS=test` and add one ordinary (non-admin) account to
 - Check that `/admin` shows the Premium spend separately.
 
 Going live later means repeating these steps in live mode with live keys, in a
-new `stripe-live` vault row, and setting `PAYMENTS=on`. Only the owner
+new `stripe-live` vault row (the test-mode row is `stripe`), and setting `PAYMENTS=on`. Only the owner
 decides that.

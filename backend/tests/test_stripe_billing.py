@@ -222,6 +222,10 @@ def test_checkout_for_each_plan(client, auth, stripe_fake):
         params = stripe_fake.calls[-1][3]
         assert params["mode"] == mode
         assert params["allow_promotion_codes"] is True
+        # Local currency abroad (Adaptive Pricing); cards only, the new way (T-206).
+        assert params["adaptive_pricing"] == {"enabled": True}
+        assert params["allowed_payment_method_types"] == ["card"]
+        assert "payment_method_types" not in params
         assert params["client_reference_id"] == "1"
         assert params["success_url"].startswith("http://localhost:5173/billing/success")
     assert [c[1] for c in stripe_fake.calls].count("create") == 4  # one customer
@@ -360,6 +364,73 @@ def test_pass_lasts_90_days_and_a_second_one_stacks(app, client, auth, stripe_fa
     a.premium_until = utcnow() - timedelta(seconds=1)
     db.session.commit()
     assert not premium()
+
+
+def test_paying_in_another_currency_gives_the_same_premium(
+    app, client, auth, stripe_fake
+):
+    """Adaptive Pricing: the buyer pays in euros or yen, Stripe keeps the session
+    in USD and adds presentment_details. Premium only follows the plan and the
+    status, never the amount or currency, even if a renewal is billed in euros
+    or Stripe reports a localized price id (the plan then comes from metadata)."""
+    eur = {"presentment_currency": "eur", "presentment_amount": 1849}
+    stripe_fake.subs["sub_1"] = sub(currency="eur", presentment_details=eur)
+    done = {
+        "id": "cs_eur",
+        "mode": "subscription",
+        "subscription": "sub_1",
+        "client_reference_id": "1",
+        "customer": "cus_1",
+        "currency": "usd",
+        "amount_total": 1999,
+        "presentment_details": eur,
+    }
+    assert (
+        send(client, app, event("checkout.session.completed", done)).status_code == 200
+    )
+    assert premium() and acct().plan == "monthly"
+
+    renewal = {
+        "id": "in_eur",
+        "subscription": "sub_1",
+        "currency": "eur",
+        "amount_paid": 1849,
+    }
+    assert send(client, app, event("invoice.paid", renewal)).status_code == 200
+    assert premium() and acct().plan == "monthly"
+
+    # A yearly plan whose item shows a price id we don't know.
+    stripe_fake.subs["sub_1"] = sub(
+        price="price_localized_eur",
+        days=365,
+        currency="eur",
+        metadata={"user_id": "1", "plan": "yearly"},
+    )
+    send(client, app, event("customer.subscription.updated", {"id": "sub_1"}, "evt_y"))
+    assert premium() and acct().plan == "yearly"
+
+
+def test_a_pass_paid_in_yen_lasts_90_days(app, client, auth, stripe_fake):
+    paid = {
+        "id": "cs_jpy",
+        "mode": "payment",
+        "payment_status": "paid",
+        "client_reference_id": "1",
+        "customer": "cus_1",
+        "currency": "usd",
+        "amount_total": 4499,
+        "presentment_details": {
+            "presentment_currency": "jpy",
+            "presentment_amount": 7012,
+        },
+    }
+    assert (
+        send(client, app, event("checkout.session.completed", paid)).status_code == 200
+    )
+    assert premium() and acct().plan == "pass"
+    assert abs((acct().premium_until - utcnow()) - timedelta(days=90)) < timedelta(
+        minutes=1
+    )
 
 
 def test_unpaid_pass_checkout_gives_nothing(app, client, auth, stripe_fake):

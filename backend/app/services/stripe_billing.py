@@ -177,7 +177,11 @@ def checkout(user: User, plan: str, origin: str) -> str:
             "client_reference_id": str(user.id),
             "line_items": [{"price": price_id(plan), "quantity": 1}],
             "allow_promotion_codes": True,
-            "payment_method_types": ["card"],
+            # Cards only. Newer API versions refuse `payment_method_types` (T-206).
+            "allowed_payment_method_types": ["card"],
+            # Adaptive Pricing: people abroad see and pay in their own currency;
+            # the session, prices and our records stay in USD (T-204).
+            "adaptive_pricing": {"enabled": True},
             "metadata": {"user_id": str(user.id), "plan": plan},
             "success_url": f"{origin}/billing/success?session_id={{CHECKOUT_SESSION_ID}}",
             "cancel_url": f"{origin}/pricing",

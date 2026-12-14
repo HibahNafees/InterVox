@@ -106,7 +106,7 @@ If Oracle ever works out, move with a backup (section 4) and the same `.env`.
   can see organizations; demo accounts open only from `/admin` (View as).
 - **Payments (T-204):** `PAYMENTS` (`off` / `test` / `on`, default `off`)
   decides who sees Premium and the free allowances. The Stripe keys come from
-  the vault (`stripe-test` row) into `.env`, never from git. With `test` or
+  the vault (`stripe` row) into `.env`, never from git. With `test` or
   `on`, a missing Stripe setting stops the API at startup. Stripe dashboard
   steps, the webhook URL and test cards are in `docs/PAYMENTS.md`.
 - **Before each deploy:** `cd frontend && npm audit` (should report 0).

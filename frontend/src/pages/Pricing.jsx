@@ -135,8 +135,9 @@ export default function Pricing() {
 
       {plans && (
         <p className="text-xs text-slate-500">
-          Payments are handled by Stripe; InterVox never sees your card details. Have a promo code? Enter it on
-          the checkout page. Daily limits still apply to keep the service fair for everyone. Scores are practice
+          Payments are handled by Stripe; InterVox never sees your card details. Prices are in US dollars;
+          outside the US, the checkout page can show and charge your local currency. Have a promo code? Enter it
+          on the checkout page. Daily limits still apply to keep the service fair for everyone. Scores are practice
           feedback, not a hiring assessment.
         </p>
       )}
