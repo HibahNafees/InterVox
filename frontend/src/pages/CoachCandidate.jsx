@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { STATUS_LABELS, brandStyle, fmtDate, staffOrg } from '../lib/orgs'
 import { OrgHeader } from './Coach'
+import { SupportText } from '../components/Support'
 
 function fmt(score) {
   return score == null ? '–' : score.toFixed(1)
@@ -26,7 +27,7 @@ export default function CoachCandidate() {
   if (error) {
     return (
       <p role="alert" className="text-red-600">
-        {error}
+        <SupportText text={error} />
       </p>
     )
   }

@@ -4,6 +4,7 @@ import { useDialogs } from '../components/ConfirmDialog'
 import { api } from '../lib/api'
 import { brandStyle } from '../lib/orgs'
 import { OrgHeader } from './Coach'
+import { SupportText } from '../components/Support'
 
 const MAX_LOGO_BYTES = 100 * 1024
 
@@ -57,7 +58,7 @@ export default function OrgSettings() {
   if (!org) {
     return error ? (
       <p role="alert" className="text-red-600">
-        {error}
+        <SupportText text={error} />
       </p>
     ) : (
       <p className="animate-pulse text-slate-500">Loading…</p>
@@ -94,7 +95,7 @@ export default function OrgSettings() {
         </div>
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
         <button className="btn-primary">Save branding</button>

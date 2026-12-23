@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { planLine } from '../lib/billing'
+import { SupportLink, SupportText } from '../components/Support'
 
 // Back from Stripe Checkout (T-204): ask the server to check the payment now,
 // so Premium shows even if Stripe's webhook hasn't arrived yet.
@@ -52,9 +53,12 @@ export default function BillingSuccess() {
       )}
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
+      <p className="text-sm text-slate-600">
+        Questions about your payment? Email <SupportLink />
+      </p>
     </section>
   )
 }

@@ -6,6 +6,7 @@ import PublicShell from '../components/PublicShell'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import FreeUses from '../components/FreeUses'
+import { SupportText } from '../components/Support'
 
 function Quote({ children }) {
   return <q className="rounded bg-accent-100 px-1 text-sm text-accent-700 italic">{children}</q>
@@ -340,7 +341,7 @@ export default function Decoder({ standalone = false }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       {busy && (

@@ -7,6 +7,7 @@ import { useDialogs } from '../components/ConfirmDialog'
 import ScoreChart from '../components/ScoreChart'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { SupportText } from '../components/Support'
 
 // "Your interviews" shows this many when collapsed; the choice is kept per browser (T-137).
 const COLLAPSED_COUNT = 3
@@ -169,7 +170,7 @@ function PracticeCard({ practice }) {
       {queued === 0 && <p className="text-xs text-slate-500">Nothing queued yet. Nice work!</p>}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </div>

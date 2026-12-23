@@ -11,6 +11,7 @@ import { answerModePref, canRecord, setAnswerModePref } from '../lib/recording'
 import { HANDS_ON, useSmallScreen } from '../lib/useSmallScreen'
 import { usesFireVoice, voicePref } from '../lib/voice'
 import FreeUses from '../components/FreeUses'
+import { SupportText } from '../components/Support'
 
 const DURATIONS = [10, 30, 45, 60]
 const NEGOTIATION_DURATIONS = [5, 10, 15, 20]
@@ -324,7 +325,7 @@ export default function Setup() {
       )}
       {job.status === 'error' && (
         <p role="alert" className="text-sm text-red-600">
-          {job.error}
+          <SupportText text={job.error} />
         </p>
       )}
       {resumeId && jdId && job.status === 'ready' && <GapAnalysis resumeId={resumeId} jdId={jdId} />}
@@ -596,7 +597,7 @@ export default function Setup() {
 
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       <button

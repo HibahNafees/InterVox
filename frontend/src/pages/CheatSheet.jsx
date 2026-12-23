@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
+import { SupportText } from '../components/Support'
 
 function Block({ title, children }) {
   return (
@@ -23,7 +24,7 @@ export default function CheatSheet() {
       .catch((err) => setError(err.message))
   }, [id])
 
-  if (error) return <p role="alert" className="text-red-600">{error}</p>
+  if (error) return <p role="alert" className="text-red-600"><SupportText text={error} /></p>
   if (!sheet) return <p className="text-slate-500">Loading…</p>
 
   return (

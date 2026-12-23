@@ -3,6 +3,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { isDraft } from '../lib/documents'
 import { useDialogs } from './ConfirmDialog'
+import { SupportText } from './Support'
 
 const LABELS = { resume: 'Your résumé', job_description: 'Job description' }
 const ICONS = { resume: '📄', job_description: '💼' }
@@ -273,7 +274,7 @@ export default function DocumentInput({ kind, value, onChange, optional = false,
 
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </fieldset>

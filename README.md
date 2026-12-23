@@ -73,4 +73,6 @@ React, Vite, Tailwind, Monaco, Excalidraw, Pyodide · Flask, SQLAlchemy, Pydanti
 
 ![Dashboard with progress over time](docs/images/dashboard.png)
 
+Questions or problems? Email [support@intervox.site](mailto:support@intervox.site).
+
 Scores are practice feedback from an AI coach, not a hiring assessment. Audio is never stored. How it was built, ticket by ticket: [`docs/project-report.md`](docs/project-report.md). Running it locally: [`CLAUDE.md`](CLAUDE.md#running-locally).

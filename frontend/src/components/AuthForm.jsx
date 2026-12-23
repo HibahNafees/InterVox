@@ -3,6 +3,7 @@ import { HeroScene } from './Art'
 import GoogleSignIn from './GoogleSignIn'
 import { Logo } from './Layout'
 import ThemeToggle from './ThemeToggle'
+import { SupportFooter, SupportText } from './Support'
 
 export default function AuthForm({ title, fields, submitLabel, onSubmit, footer, notice }) {
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((f) => [f.name, ''])))
@@ -68,7 +69,7 @@ export default function AuthForm({ title, fields, submitLabel, onSubmit, footer,
         ))}
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
         <button
@@ -80,6 +81,7 @@ export default function AuthForm({ title, fields, submitLabel, onSubmit, footer,
         </button>
         <p className="text-center text-sm text-slate-600">{footer}</p>
       </form>
+        <SupportFooter />
       </div>
     </div>
   )

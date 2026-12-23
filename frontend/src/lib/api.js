@@ -1,3 +1,5 @@
+import { withSupport } from './support'
+
 const BASE_URL = import.meta.env.VITE_API_URL ?? ''
 const TOKEN_KEY = 'mi_token'
 
@@ -72,12 +74,15 @@ export async function api(path, { method = 'GET', body } = {}) {
       body: body === undefined || isForm ? body : JSON.stringify(body),
     })
   } catch {
-    throw new ApiError('Cannot reach the server. Is the backend running?', 0)
+    throw new ApiError(withSupport('Cannot reach InterVox. Check your connection and try again.'), 0)
   }
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    const err = new ApiError(data.error || `Request failed (${res.status})`, res.status, data)
+    // The API's own explanations (4xx) stand alone; failures also say where to get help.
+    const message =
+      data.error && res.status < 500 ? data.error : withSupport(data.error || 'Something went wrong. Try again.')
+    const err = new ApiError(message, res.status, data)
     if (res.status === 402 && data.code === 'payment_required') emit(PAYMENT_REQUIRED_EVENT, data)
     throw err
   }

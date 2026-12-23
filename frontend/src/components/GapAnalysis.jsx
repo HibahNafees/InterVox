@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import FreeUses from './FreeUses'
+import { SupportText } from './Support'
 
 const STATUS = {
   covered: ['✓', 'Covered', 'bg-emerald-100 text-emerald-700'],
@@ -48,7 +49,7 @@ export default function GapAnalysis({ resumeId, jdId }) {
         </button>
         {error && (
           <p role="alert" className="basis-full text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
       </div>

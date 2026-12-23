@@ -181,6 +181,10 @@ describe('free allowances', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Upgrade to Premium')).toBeInTheDocument()
     expect(within(dialog).getByText(/used your 3 free decodes/)).toBeInTheDocument()
+    expect(within(dialog).getByRole('link', { name: 'support@intervox.site' })).toHaveAttribute(
+      'href',
+      'mailto:support@intervox.site',
+    )
     await userEvent.click(within(dialog).getByRole('button', { name: 'See plans' }))
     expect(await screen.findByText('$19.99 / month')).toBeInTheDocument()
   })

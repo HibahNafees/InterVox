@@ -9,6 +9,7 @@ import { useAuth } from '../lib/auth'
 import { isDraft, saveDraft } from '../lib/documents'
 import { canRecord, MAX_ANSWER_MS } from '../lib/recording'
 import FreeUses from '../components/FreeUses'
+import { SupportText } from '../components/Support'
 
 const EXT = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a' }
 const BLANK = { question: '', answer: '', input_mode: 'text', duration_ms: null }
@@ -92,7 +93,7 @@ function Item({ n, item, onChange, onRemove, canRemove }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </li>
@@ -235,7 +236,7 @@ export default function Debrief() {
         )}
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
         <div>

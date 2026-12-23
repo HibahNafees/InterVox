@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { PAYMENT_REQUIRED_EVENT } from '../lib/api'
 import { PRICING_URL } from '../lib/billing'
 import { isNativeApp } from '../lib/native'
+import { SUPPORT_EMAIL } from '../lib/support'
 import { useDialogs } from './ConfirmDialog'
 
 // Any 402 from the API (a free allowance used up, T-204) opens this, so every
@@ -18,9 +19,12 @@ export default function UpgradeDialog() {
       open = true
       const app = isNativeApp()
       const message = e.detail?.error || 'This is part of Premium.'
+      const help = `Questions? Email ${SUPPORT_EMAIL}`
       const ok = await confirm({
         title: 'Upgrade to Premium',
-        message: app ? `${message} Premium is available on the website: www.intervox.site/pricing` : message,
+        message: app
+          ? `${message} Premium is available on the website: www.intervox.site/pricing. ${help}`
+          : `${message} ${help}`,
         confirmLabel: app ? 'Open the website' : 'See plans',
         cancelLabel: 'Not now',
       })

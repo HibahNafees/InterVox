@@ -5,6 +5,7 @@ import { staffOrg } from '../lib/orgs'
 import { Mascot } from './Art'
 import InstallApp from './InstallApp'
 import ThemeToggle from './ThemeToggle'
+import { SupportFooter } from './Support'
 
 const NAV = [
   ['/', 'Dashboard'],
@@ -89,7 +90,7 @@ export default function Layout() {
   // Phones: the nav folds behind a Menu button and closes after each move (T-150).
   useEffect(() => setMenuOpen(false), [pathname])
   return (
-    <div className="min-h-screen text-slate-800">
+    <div className="flex min-h-screen flex-col text-slate-800">
       {user?.is_demo && <DemoBar user={user} onBack={back} />}
       <header className="sticky top-0 z-10 border-b border-line bg-cream/85 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
@@ -163,9 +164,10 @@ export default function Layout() {
           )}
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pt-10 sm:pb-[calc(2.5rem+env(safe-area-inset-bottom))]">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:py-10">
         {loading ? <p className="text-slate-500">Loading…</p> : <Outlet />}
       </main>
+      <SupportFooter />
     </div>
   )
 }

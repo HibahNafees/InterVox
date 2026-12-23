@@ -5,6 +5,7 @@ import NotFound from '../components/NotFound'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { brandStyle, staffOrg } from '../lib/orgs'
+import { SupportText } from '../components/Support'
 
 function fmt(score) {
   return score == null ? '–' : score.toFixed(1)
@@ -117,7 +118,7 @@ function AssignDialog({ org, candidates, onClose, onDone }) {
         </div>
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
         <div className="flex justify-end gap-3">
@@ -168,7 +169,7 @@ export default function Coach() {
   if (error) {
     return (
       <p role="alert" className="text-red-600">
-        {error}
+        <SupportText text={error} />
       </p>
     )
   }

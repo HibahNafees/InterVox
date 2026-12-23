@@ -160,6 +160,15 @@ Everything lives in the vault row **`stripe`**, never in chat or git:
 psql -d firecontrol -Atc "SELECT jsonb_object_keys(auth) FROM ai_providers WHERE slug = 'stripe';"
 ```
 
+## Support
+
+Customers write to **[support@intervox.site](mailto:support@intervox.site)**
+(`hello@intervox.site` forwards to the same inbox). The website shows it in the
+footer of every page, on Account, Pricing and the payment success page, in the
+upgrade dialog, and in messages about failures. To change it, edit
+`SUPPORT_EMAIL` in `frontend/src/lib/support.js` (and this page, the README and
+the project report).
+
 ## Deploy and try it
 
 The deploy goes through master (ticket `pending_review` → `pm approve T-n`).

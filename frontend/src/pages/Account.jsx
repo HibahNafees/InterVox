@@ -4,6 +4,7 @@ import { useDialogs } from '../components/ConfirmDialog'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { candidateOrgs } from '../lib/orgs'
+import { SupportLink, SupportText } from '../components/Support'
 
 // Which coaching orgs may see this candidate's reports (T-166).
 function OrgSharing({ orgs }) {
@@ -70,6 +71,10 @@ export default function Account() {
 
       <AccountBilling />
 
+      <p className="text-sm text-slate-600">
+        Need help with your account{user?.billing ? ' or billing' : ''}? Email <SupportLink />
+      </p>
+
       <div className="card space-y-3 p-6 text-sm text-slate-700">
         <h2 className="text-lg font-bold text-slate-900">Your data</h2>
         <ul className="list-disc space-y-1 pl-5">
@@ -114,7 +119,7 @@ export default function Account() {
         </label>
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
         <button

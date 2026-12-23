@@ -4,6 +4,7 @@ import { IconTile, Mascot } from '../components/Art'
 import { useDialogs } from '../components/ConfirmDialog'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { SupportText } from '../components/Support'
 
 const PARTS = [
   ['situation', 'Situation', 'The context'],
@@ -105,7 +106,7 @@ function StoryEditor({ story, onSave, onCancel }) {
       </label>
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       <div className="flex gap-3">
@@ -228,7 +229,7 @@ export default function Stories() {
       .catch((err) => setError(err.message))
   }, [user])
 
-  if (error) return <p role="alert" className="text-red-600">{error}</p>
+  if (error) return <p role="alert" className="text-red-600"><SupportText text={error} /></p>
   if (!data) return <p className="text-slate-500">Loading…</p>
 
   const { stories, coverage } = data

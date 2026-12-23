@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { isDraft, saveDraft } from '../lib/documents'
 import FreeUses from '../components/FreeUses'
+import { SupportText } from '../components/Support'
 
 const SETTINGS_KEY = 'intervox_lab_settings'
 const TABS = [
@@ -63,7 +64,7 @@ function ErrorText({ text }) {
   if (!text) return null
   return (
     <p role="alert" className="text-sm text-red-600">
-      {text}
+      <SupportText text={text} />
     </p>
   )
 }

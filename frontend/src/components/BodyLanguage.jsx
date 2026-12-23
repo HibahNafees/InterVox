@@ -1,3 +1,5 @@
+import { SupportText } from './Support'
+
 // The opt-in camera panel for body language feedback.
 export default function BodyLanguage({ body }) {
   const { status, error, videoRef, enable, disable } = body
@@ -33,7 +35,7 @@ export default function BodyLanguage({ body }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </section>

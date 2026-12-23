@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { brandStyle, staffOrg } from '../lib/orgs'
 import CommentList from '../components/CommentList'
 import { ReportView } from './Report'
+import { SupportText } from '../components/Support'
 
 // A candidate's report as their coach sees it: read-only, plus comments (T-166).
 export default function CoachReport() {
@@ -44,7 +45,7 @@ export default function CoachReport() {
   if (!report) {
     return error ? (
       <p role="alert" className="text-red-600">
-        {error}
+        <SupportText text={error} />
       </p>
     ) : (
       <p className="animate-pulse text-slate-500">Loading the report…</p>
@@ -75,7 +76,7 @@ export default function CoachReport() {
           />
           {error && (
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              <SupportText text={error} />
             </p>
           )}
           <button className="btn-primary" disabled={busy || !text.trim()}>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import FreeUses from './FreeUses'
+import { SupportText } from './Support'
 
 const TOPIC = { role: 'The role', team: 'The team', growth: 'Growth', process: 'How they work', company: 'The company' }
 
@@ -47,7 +48,7 @@ export default function QuestionsCoach({ jdId }) {
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       {coach && (

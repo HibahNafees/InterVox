@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDate, LABELS, planLine } from '../lib/billing'
 import { isNativeApp } from '../lib/native'
+import { SupportText } from './Support'
 
 // The dashboard's billing parts (T-204): a reminder when a pass is ending and
 // the free uses left. Nothing shows unless payments apply to the account.
@@ -115,7 +116,7 @@ export function AccountBilling() {
       )}
       {error && (
         <p role="alert" className="text-red-700">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </div>

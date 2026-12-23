@@ -3,12 +3,13 @@ import { useAuth } from '../lib/auth'
 import { Logo } from './Layout'
 import InstallApp from './InstallApp'
 import ThemeToggle from './ThemeToggle'
+import { SupportFooter } from './Support'
 
 // Header for pages anyone can open without an account (decoder, shared reports).
 export default function PublicShell({ children }) {
   const { user } = useAuth()
   return (
-    <div className="min-h-screen">
+    <div className="flex min-h-screen flex-col">
       <header className="border-b border-line bg-cream/85 pt-[env(safe-area-inset-top)] backdrop-blur-md print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
           <Link to="/">
@@ -34,7 +35,8 @@ export default function PublicShell({ children }) {
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-4 pt-8 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pt-10">{children}</main>
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:pt-10">{children}</main>
+      <SupportFooter />
     </div>
   )
 }

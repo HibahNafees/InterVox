@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { moduleLabel } from '../lib/modules'
+import { SupportText } from './Support'
 
 const input =
   'rounded-lg border border-slate-200 bg-surface px-2.5 py-1.5 text-sm transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100 focus:outline-none'
@@ -126,7 +127,7 @@ export default function PlanEditor({ plan, duration, onSave }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       {dirty && (

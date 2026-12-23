@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MAX_ANSWER_MS } from '../lib/recording'
 import { SilenceDetector, rms } from '../lib/silence'
 import { isNativeApp } from '../lib/native'
+import { SupportText } from './Support'
 
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/webm', 'audio/mp4']
 const COUNTDOWN_FROM_MS = 2500 // show "stopping in…" for the last part of the silence
@@ -247,7 +248,7 @@ export default function Recorder({ onRecorded, onStart, onTimeUp, disabled, auto
         </button>
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
       </div>

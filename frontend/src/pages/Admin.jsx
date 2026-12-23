@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import DemoPanel from '../components/DemoPanel'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { SupportText } from '../components/Support'
 
 function usd(n) {
   return `$${n < 0.01 && n > 0 ? n.toFixed(4) : n.toFixed(2)}`
@@ -20,7 +21,7 @@ export default function Admin() {
   if (error) {
     return (
       <p role="alert" className="text-red-600">
-        {error}
+        <SupportText text={error} />
       </p>
     )
   }

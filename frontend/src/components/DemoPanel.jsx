@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { SupportText } from './Support'
 
 // The sales demo's View as buttons (T-166). Admin-only: the backend answers 404
 // to anyone else, and this renders nothing then.
@@ -64,7 +65,7 @@ export default function DemoPanel({ intro = null }) {
       </div>
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       <p className="text-xs text-slate-500">

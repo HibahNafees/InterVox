@@ -4,6 +4,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatDate, money, PLAN_LABELS, planLine } from '../lib/billing'
 import { isNativeApp } from '../lib/native'
+import { SupportLink, SupportText } from '../components/Support'
 
 const PERKS = [
   'Unlimited interviews up to 60 minutes, in every mode',
@@ -88,7 +89,7 @@ export default function Pricing() {
 
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
 
@@ -151,6 +152,9 @@ export default function Pricing() {
           feedback, not a hiring assessment.
         </p>
       )}
+      <p className="text-sm text-slate-600">
+        Questions about Premium? Email <SupportLink />
+      </p>
     </section>
   )
 }

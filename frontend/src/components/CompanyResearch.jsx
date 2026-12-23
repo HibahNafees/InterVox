@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { api } from '../lib/api'
 import FreeUses from './FreeUses'
+import { SupportText } from './Support'
 
 // Read the company's public site; its "Why us?" questions can join the interview.
 export default function CompanyResearch({ role, research, onChange, include, onIncludeChange }) {
@@ -56,7 +57,7 @@ export default function CompanyResearch({ role, research, onChange, include, onI
         </div>
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
       </div>

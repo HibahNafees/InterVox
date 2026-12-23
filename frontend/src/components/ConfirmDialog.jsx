@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { withSupport } from '../lib/support'
+import { SupportText } from './Support'
 
 // The app's own confirmation dialog and "done" message, in place of the
 // browser's window.confirm() and alert() (T-137).
@@ -114,7 +116,7 @@ function ConfirmDialog({
       await onConfirm()
       onClose(true)
     } catch (err) {
-      setError(err.message || 'Something went wrong. Try again.')
+      setError(err.message || withSupport('Something went wrong. Try again.'))
       setBusy(false)
     }
   }
@@ -161,11 +163,11 @@ function ConfirmDialog({
           {title}
         </h2>
         <p id={messageId} className="mt-2 text-sm text-slate-600">
-          {message}
+          <SupportText text={message} />
         </p>
         {error && (
           <p role="alert" className="mt-3 text-sm font-medium text-red-700">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
         <div className="mt-6 flex flex-wrap justify-end gap-3">

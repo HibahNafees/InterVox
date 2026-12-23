@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import GoogleSignIn from './GoogleSignIn'
+import { SupportText } from './Support'
 
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -118,7 +119,7 @@ export default function SignInDialog({ reason, login, signup, onCancel }) {
           ))}
           {error && (
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              <SupportText text={error} />
             </p>
           )}
           <button type="submit" disabled={busy} className="btn-primary w-full">

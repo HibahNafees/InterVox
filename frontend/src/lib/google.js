@@ -2,6 +2,7 @@
 // Android app uses the native Credential Manager (Google blocks sign-in inside
 // WebViews). Both hand Flask a Google ID token to check.
 import { api } from './api'
+import { withSupport } from './support'
 
 let clientIdPromise
 
@@ -29,7 +30,7 @@ export function loadGoogleScript() {
     script.onload = () => resolve(window.google)
     script.onerror = () => {
       scriptPromise = undefined
-      reject(new Error("Couldn't load Google sign-in. Check your connection and try again."))
+      reject(new Error(withSupport("Couldn't load Google sign-in. Check your connection and try again.")))
     }
     document.head.appendChild(script)
   })
@@ -55,9 +56,9 @@ export async function nativeGoogleToken(clientId) {
     res = await SocialLogin.login({ provider: 'google', options: {} })
   } catch (err) {
     if (/cancel/i.test(err?.message ?? '')) return null
-    throw new Error("Google sign-in didn't work. Please try again.")
+    throw new Error(withSupport("Google sign-in didn't work. Please try again."))
   }
   const token = res?.result?.idToken
-  if (!token) throw new Error("Google sign-in didn't work. Please try again.")
+  if (!token) throw new Error(withSupport("Google sign-in didn't work. Please try again."))
   return token
 }

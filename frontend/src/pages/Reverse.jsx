@@ -9,6 +9,7 @@ import { isDraft, saveDraft } from '../lib/documents'
 import { canRecord } from '../lib/recording'
 import { canSpeak, setVoicePref, speakSegments, voicePref, warmUpVoices } from '../lib/voice'
 import FreeUses from '../components/FreeUses'
+import { SupportText } from '../components/Support'
 
 const PROFILES = [
   ['surprise', 'Surprise me'],
@@ -166,7 +167,7 @@ export function ReverseSetup() {
           </div>
           {error && (
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              <SupportText text={error} />
             </p>
           )}
           <button type="submit" disabled={busy || !(jdId || isDraft(draft))} className="btn-primary">
@@ -396,7 +397,7 @@ export default function Reverse() {
     }
   }
 
-  if (!v) return error ? <p role="alert" className="text-red-600">{error}</p> : <p className="text-slate-500">Loading…</p>
+  if (!v) return error ? <p role="alert" className="text-red-600"><SupportText text={error} /></p> : <p className="text-slate-500">Loading…</p>
   const asked = v.transcript.length
   const open = v.status === 'active'
   const left = open ? minutesLeft(v, now) : null
@@ -562,7 +563,7 @@ export default function Reverse() {
 
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       {v.reveal && <Reveal v={v} />}

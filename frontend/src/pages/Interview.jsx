@@ -15,6 +15,7 @@ import { answerModePref, canRecord, MAX_ANSWER_MS, setAnswerModePref } from '../
 import { useSmallScreen } from '../lib/useSmallScreen'
 import { isNativeApp } from '../lib/native'
 import { canSpeak, FILLERS, say, setVoicePref, usesFireVoice, voicePref, warmUpVoices } from '../lib/voice'
+import { SupportText } from '../components/Support'
 
 function speaker(t, plan) {
   const scenario = scenarioFor(plan, t.section)
@@ -241,7 +242,7 @@ function PlanStep({ session, setSession, onGreeting }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       <button
@@ -720,7 +721,7 @@ function LiveStep({ session, setSession, greeting }) {
           </button>
           {error && (
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              <SupportText text={error} />
             </p>
           )}
         </div>
@@ -783,7 +784,7 @@ function LiveStep({ session, setSession, greeting }) {
             )}
             {error && (
               <p role="alert" className="text-sm text-red-600">
-                {error}
+                <SupportText text={error} />
               </p>
             )}
             <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-slate-100 pt-3">
@@ -881,7 +882,7 @@ export default function Interview() {
 
   useEffect(load, [load])
 
-  if (error) return <p role="alert" className="text-red-600">{error}</p>
+  if (error) return <p role="alert" className="text-red-600"><SupportText text={error} /></p>
   if (!session) return <p className="text-slate-500">Loading…</p>
   if (session.status === 'planned')
     return <PlanStep session={session} setSession={setSession} onGreeting={setGreeting} />

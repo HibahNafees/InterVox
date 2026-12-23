@@ -12,6 +12,7 @@ import { hasOrgs } from '../lib/orgs'
 import { canRecord, MAX_ANSWER_MS } from '../lib/recording'
 import { describeScene } from '../lib/whiteboard'
 import FreeUses from '../components/FreeUses'
+import { SupportText } from '../components/Support'
 
 // Try again on a coding or design question brings back the editor or whiteboard.
 const CodePad = lazy(() => import('../components/CodePad'))
@@ -477,7 +478,7 @@ function TryAgain({ sessionId, question, beforeScore, onAttempt }) {
           )}
           {error && (
             <p role="alert" className="text-sm text-red-600">
-              {error}
+              <SupportText text={error} />
             </p>
           )}
           <div className="flex gap-4 text-sm">
@@ -602,7 +603,7 @@ function ThankYou({ sessionId }) {
         <FreeUses feature="retry" />
         {error && (
           <p role="alert" className="basis-full text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
       </div>
@@ -710,7 +711,7 @@ function DebriefKeep({ debrief }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </div>
@@ -775,7 +776,7 @@ function NextRound({ debrief }) {
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
     </div>
@@ -1055,7 +1056,7 @@ export function SharedReport() {
         <ReportView report={report} shared />
       ) : error ? (
         <p role="alert" className="text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       ) : (
         <p className="animate-pulse text-slate-500">Loading the report…</p>
@@ -1121,7 +1122,7 @@ export default function Report() {
     return error ? (
       <div className="space-y-3">
         <p role="alert" className="text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
         <Link to={`/interview/${id}`} className="text-sm text-brand-700 underline">
           Back to the interview
@@ -1238,7 +1239,7 @@ export function ReportView({ report, id, onAttempt, build, busy, error, shared =
       )}
       {error && (
         <p role="alert" className="text-sm text-red-600">
-          {error}
+          <SupportText text={error} />
         </p>
       )}
       {total === 0 && !generating && <p className="text-slate-600">You didn't answer any questions, so there's nothing to score.</p>}

@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { brandStyle } from '../lib/orgs'
+import { SupportText } from '../components/Support'
 
 // Accept a coach's invite link, then choose separately whether to share reports (T-166).
 export default function Join() {
@@ -53,7 +54,7 @@ export default function Join() {
   if (error && !org) {
     return (
       <p role="alert" className="text-red-600">
-        {error}
+        <SupportText text={error} />
       </p>
     )
   }
@@ -99,7 +100,7 @@ export default function Join() {
         )}
         {error && (
           <p role="alert" className="text-sm text-red-600">
-            {error}
+            <SupportText text={error} />
           </p>
         )}
       </div>
